@@ -1,0 +1,43 @@
+{% extends "admin/base.html" %}
+{% comment %}
+  Aspecto parecido al admin real de GeoGIS (encabezado morado). La franja
+  "SIMULADO - solo en tu PC" está a propósito para no confundirlo con el real.
+{% endcomment %}
+
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title }}{% endblock %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  :root, html[data-theme="light"], html[data-theme="dark"] {
+    --primary: #5b1a9e;
+    --secondary: #4a1282;
+    --header-bg: #5b1a9e;
+    --header-branding-color: #ffffff;
+    --header-link-color: #ffffff;
+    --breadcrumbs-bg: #4a1282;
+    --button-bg: #5b1a9e;
+    --button-hover-bg: #4a1282;
+    --default-button-bg: #4a1282;
+    --default-button-hover-bg: #3a0d68;
+    --link-selected-fg: #5b1a9e;
+  }
+  .marca-unergy { font-weight: 600; letter-spacing: .02em; margin-right: .5em; }
+  .franja-simulado {
+    background: #ffd54f; color: #4a3500; text-align: center; font-size: 12px;
+    font-weight: 600; padding: 3px 0; letter-spacing: .05em;
+  }
+  .login #header { flex-direction: column; text-align: center; }
+</style>
+{% endblock %}
+
+{% block header %}
+<div class="franja-simulado">SIMULADO · SOLO EN TU PC · NO ES EL GEOGIS REAL</div>
+{{ block.super }}
+{% endblock %}
+
+{% block branding %}
+<div id="site-name"><a href="{% url 'admin:index' %}"><span class="marca-unergy">Unergy</span>{{ site_header }}</a></div>
+{% if user.is_anonymous %}{% include "admin/color_theme_toggle.html" %}{% endif %}
+{% endblock %}
+
+{% block nav-global %}{% endblock %}

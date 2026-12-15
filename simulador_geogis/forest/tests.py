@@ -30,6 +30,15 @@ class ApiGeoGISSimuladaTests(APITestCase):
         self.client.credentials()
         self.assertEqual(self.client.get("/forest/specie/").status_code, 401)
 
+    def test_401_con_el_formato_del_real(self) -> None:
+        self.client.credentials()
+        for ruta in ("/", "/forest/specie/"):
+            r = self.client.get(ruta)
+            self.assertEqual(r.status_code, 401)
+            cuerpo = r.json()
+            self.assertEqual(set(cuerpo), {"title", "detail", "status_code", "code", "errors", "uuid"})
+            self.assertEqual((cuerpo["title"], cuerpo["code"]), ("Autenticacion fallida", "authentication_failed"))
+
     def test_token_equivocado_responde_401(self) -> None:
         self.client.credentials(HTTP_AUTHORIZATION="Bearer otro")
         self.assertEqual(self.client.get("/forest/specie/").status_code, 401)

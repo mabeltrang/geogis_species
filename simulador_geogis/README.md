@@ -34,11 +34,12 @@ cd Documents\UNERGY\Desarrollo\geogis_species\simulador_geogis
 ..\.venv\Scripts\python.exe manage.py runserver
 ```
 
-Deja esa ventana abierta y entra en el navegador a:
+Deja esa ventana abierta y entra en el navegador a **http://127.0.0.1:8000/admin/**,
+el equivalente de https://geogis.uner.gy/admin/.
 
-- Admin: http://127.0.0.1:8000/admin/ (igual al de GeoGIS: Species, Family species,
-  Prohibited species, Corporations)
-- API: http://127.0.0.1:8000/forest/specie/ (con la sesión del admin abierta se ve en el navegador)
+Igual que en el real, la dirección sin `/admin/` (http://127.0.0.1:8000/) es la API: sin
+credenciales responde un error 401 en JSON ("Autenticacion fallida"). La usan los scripts,
+no las personas.
 
 Para apagarlo: `Ctrl + C` en esa ventana.
 

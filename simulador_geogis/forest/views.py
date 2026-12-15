@@ -58,6 +58,17 @@ class ProhibitedSpecieViewSet(viewsets.ReadOnlyModelViewSet):
     lookup_value_regex = "[^/]+"
 
 
+@api_view(["GET"])
+def raiz(request: Request) -> Response:
+    """Como el real: sin credenciales responde 401 en JSON. Con credenciales,
+    lista las rutas de la API."""
+    return Response({
+        "specie": request.build_absolute_uri("/forest/specie/"),
+        "family-specie": request.build_absolute_uri("/forest/family-specie/"),
+        "prohibited-specie": request.build_absolute_uri("/forest/prohibited-specie/"),
+    })
+
+
 @api_view(["POST"])
 @authentication_classes([])
 @permission_classes([AllowAny])
