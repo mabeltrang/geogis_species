@@ -1,15 +1,16 @@
 """Imita la tarea diaria que GeoGIS haría con publicado/ (contrato en
-publicado/LEEME_para_GeoGIS.md):
+publicado/LEEME_para_GeoGIS.md). El repo reemplaza la información de GeoGIS:
 
 - Vedas primero: crea o actualiza las Prohibited species.
 - Especie nueva: se crea con todo.
-- Especie existente: se actualizan solo los campos automáticos; nombre común, uso
-  y distribución se llenan solo si están vacíos. Un dato vacío en el CSV no borra
-  lo que hay. Nunca se borra nada.
+- Especie existente: el repo manda en todos los campos (también nombre común, uso
+  y distribución). Un dato vacío en el CSV no borra lo que hay.
+- Nunca se borra nada: lo que está en GeoGIS y no en el repo queda en el registro
+  como "no está en el repo", para revisarlo.
 - Familia inexistente: la especie no se crea (salvo `crear_familias`, que imita
   crearla a mano en el admin).
-- PROPUESTA (si están los archivos): CAR (corporaciones_geogis.csv) y vedas por
-  CAR (vedas_car_geogis.csv), creadas o actualizadas por nomenclatura y fragmento.
+- Si están los archivos: CAR (corporaciones_geogis.csv) y vedas por CAR
+  (vedas_car_geogis.csv), creadas o actualizadas por nomenclatura y fragmento.
 """
 import csv
 from dataclasses import dataclass, field
@@ -19,8 +20,7 @@ from django.db import transaction
 
 from forest.models import Corporation, FamilySpecie, ProhibitedSpecie, Specie, VedaCar
 
-CAMPOS_AUTOMATICOS = ["division", "clase", "order", "gender", "uicn", "mads", "cites"]
-CAMPOS_MANUALES = ["common", "uso", "distribution"]
+CAMPOS_ESPECIE = ["common", "division", "clase", "order", "gender", "uicn", "mads", "cites", "uso", "distribution"]
 CAMPOS_VEDA = ["synonymous", "category", "level", "entity", "validity"]
 CAMPOS_CON_OPCIONES = ["cites", "uicn", "mads", "uso", "distribution"]
 ARCHIVO_ESPECIES = "especies_geogis.csv"
@@ -40,6 +40,7 @@ class Accion:
     CAR_CREADA = "CAR creada"
     VEDA_CAR_CREADA = "veda por CAR creada"
     VEDA_CAR_ACTUALIZADA = "veda por CAR actualizada"
+    NO_ESTA_EN_REPO = "no está en el repo"
 
 
 @dataclass
@@ -95,18 +96,15 @@ def _familias(filas: list[dict[str, str]], crear: bool, reg: Registro) -> dict[s
 def _crear(fila: dict[str, str], familia: FamilySpecie, reg: Registro) -> None:
     Specie.objects.create(
         scientific=fila["scientific"], family=familia, veda_id=fila["veda"] or None,
-        **{c: fila[c] for c in CAMPOS_AUTOMATICOS + CAMPOS_MANUALES},
+        **{c: fila[c] for c in CAMPOS_ESPECIE},
     )
     reg.anotar(fila["scientific"], Accion.CREADA)
 
 
 def _actualizar(especie: Specie, fila: dict[str, str], familia: FamilySpecie, reg: Registro) -> None:
     cambios: dict[str, object] = {}
-    for campo in CAMPOS_AUTOMATICOS:
+    for campo in CAMPOS_ESPECIE:
         if fila[campo] and getattr(especie, campo) != fila[campo]:
-            cambios[campo] = fila[campo]
-    for campo in CAMPOS_MANUALES:
-        if fila[campo] and not getattr(especie, campo):
             cambios[campo] = fila[campo]
     if especie.family_id != familia.id:
         cambios["family"] = familia
@@ -178,6 +176,9 @@ def sincronizar(carpeta: Path, aplicar: bool, crear_familias: bool) -> Registro:
                 _crear(fila, familia, reg)
             else:
                 _actualizar(especie, fila, familia, reg)
+        en_repo = {f["scientific"] for f in especies_csv}
+        for nombre in sorted(set(actuales) - en_repo):
+            reg.anotar(nombre, Accion.NO_ESTA_EN_REPO)
         if (carpeta / ARCHIVO_CORPORACIONES).exists():
             cars = _sincronizar_corporaciones(leer(carpeta / ARCHIVO_CORPORACIONES), reg)
             if (carpeta / ARCHIVO_VEDAS_CAR).exists():

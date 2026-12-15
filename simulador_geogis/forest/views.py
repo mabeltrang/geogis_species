@@ -7,15 +7,17 @@ from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from forest.models import FamilySpecie, ProhibitedSpecie, Specie
+from forest.models import FamilySpecie, ProhibitedSpecie, Specie, VedaCar
 from forest.serializers import (
     FamilySpecieSerializer,
     ProhibitedSpecieSerializer,
     SpecieSerializer,
+    VedaCarSerializer,
 )
 
 FILTRO_CIENTIFICO = "scientific_name"
 FILTRO_COMUN = "common_name"
+FILTRO_CAR = "car"
 
 
 class SpecieViewSet(
@@ -58,6 +60,22 @@ class ProhibitedSpecieViewSet(viewsets.ReadOnlyModelViewSet):
     lookup_value_regex = "[^/]+"
 
 
+class VedaCarViewSet(viewsets.ReadOnlyModelViewSet):
+    """PROPUESTA: GET /forest/veda-car/?car=CDMB&scientific_name=Aniba perutilis"""
+
+    serializer_class = VedaCarSerializer
+
+    def get_queryset(self) -> QuerySet[VedaCar]:
+        qs = VedaCar.objects.select_related("corporation")
+        car = self.request.query_params.get(FILTRO_CAR)
+        if car:
+            qs = qs.filter(corporation__nomenclature__iexact=car.strip())
+        cientifico = self.request.query_params.get(FILTRO_CIENTIFICO)
+        if cientifico:
+            qs = qs.filter(specie__scientific__iexact=cientifico.strip())
+        return qs
+
+
 @api_view(["GET"])
 def raiz(request: Request) -> Response:
     """Como el real: sin credenciales responde 401 en JSON. Con credenciales,
@@ -66,6 +84,7 @@ def raiz(request: Request) -> Response:
         "specie": request.build_absolute_uri("/forest/specie/"),
         "family-specie": request.build_absolute_uri("/forest/family-specie/"),
         "prohibited-specie": request.build_absolute_uri("/forest/prohibited-specie/"),
+        "veda-car": request.build_absolute_uri("/forest/veda-car/"),
     })
 
 

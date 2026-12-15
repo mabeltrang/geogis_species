@@ -6,7 +6,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import TestCase
-from rest_framework.test import APITestCase
+from rest_framework.test import APIClient, APITestCase
 
 from forest.models import Corporation, FamilySpecie, ProhibitedSpecie, Specie, VedaCar
 from forest.sincronizacion import (
@@ -155,11 +155,17 @@ class SincronizacionPublicadoTests(TestCase):
         self.assertEqual(Specie.objects.count(), 1)
         self.assertEqual(ProhibitedSpecie.objects.count(), 0)
 
-    def test_actualiza_automaticos_y_respeta_manuales(self) -> None:
+    def test_el_repo_reemplaza_todos_los_campos(self) -> None:
         sincronizar(self.carpeta, aplicar=True, crear_familias=False)
         teca = Specie.objects.get(pk="Tectona grandis")
         self.assertEqual((teca.uicn, teca.division, teca.clase), ("Peligro (EN)", "Tracheophyta", "Magnoliopsida"))
-        self.assertEqual((teca.common, teca.uso, teca.distribution), ("Teca", "Actividades productivas", "Cosmopolita"))
+        self.assertEqual((teca.common, teca.uso, teca.distribution), ("Otro nombre", "Otro", "Endémica"))
+
+    def test_lo_que_no_esta_en_el_repo_no_se_borra_y_se_reporta(self) -> None:
+        Specie.objects.create(scientific="Pinus patula", common="Pino", family=FamilySpecie.objects.get())
+        reg = sincronizar(self.carpeta, aplicar=True, crear_familias=False)
+        self.assertTrue(Specie.objects.filter(pk="Pinus patula").exists())
+        self.assertIn(("Pinus patula", Accion.NO_ESTA_EN_REPO, "", "", ""), reg.filas)
 
     def test_familia_inexistente_se_salta(self) -> None:
         reg = sincronizar(self.carpeta, aplicar=True, crear_familias=False)
@@ -189,6 +195,19 @@ class SincronizacionPublicadoTests(TestCase):
         self.assertEqual(reg.contar(Accion.SALTADA), 2)  # Quercus sin familia y la CAR inexistente
         segunda = sincronizar(self.carpeta, aplicar=True, crear_familias=False)
         self.assertEqual([f for f in segunda.filas if f[1] != Accion.SALTADA], [])
+
+    def test_api_veda_car_filtra_por_car_y_especie(self) -> None:
+        cdmb = Corporation.objects.create(nomenclature="CDMB", name="CDMB")
+        cvc = Corporation.objects.create(nomenclature="CVC", name="CVC")
+        VedaCar.objects.create(corporation=cdmb, fragmento="tectona grandis", alcance="especie",
+                               specie_id="Tectona grandis", norma="Acuerdo 1")
+        VedaCar.objects.create(corporation=cvc, fragmento="aniba", alcance="genero", norma="Acuerdo 2")
+        cliente = APIClient()
+        cliente.credentials(HTTP_AUTHORIZATION=f"Bearer {settings.SIM_TOKEN}")
+        por_car = cliente.get("/forest/veda-car/?car=cdmb").json()
+        self.assertEqual([(v["car"], v["specie"]) for v in por_car["results"]], [("CDMB", "Tectona grandis")])
+        por_especie = cliente.get("/forest/veda-car/?scientific_name=Tectona grandis").json()
+        self.assertEqual(por_especie["count"], 1)
 
 
 class LoginSimuladoTests(APITestCase):

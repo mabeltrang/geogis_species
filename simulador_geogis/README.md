@@ -61,8 +61,9 @@ Después de `python -m especies todo` en la carpeta del repo:
 ```
 
 El primero es un simulacro (dice qué haría). El segundo crea las especies nuevas y las vedas,
-actualiza solo los campos automáticos de las que ya existen y no toca nombre común, uso ni
-distribución si ya están llenos. `--crear-familias` imita que alguien cree a mano en el admin
+y en las que ya existen reemplaza todos los campos con lo que dice el repo (el repo manda). No
+borra nada: lo que esté en el simulado y no en el repo queda en el registro como "no está en el
+repo". `--crear-familias` imita que alguien cree a mano en el admin
 las familias que faltan; sin él, esas especies se saltan. El detalle de cada corrida queda en
 `registros/`.
 

@@ -1,6 +1,8 @@
 # Datos manuales
 
-`manual.csv` es donde tú decides, especie por especie, lo que ninguna fuente trae bien:
+`manual.csv` es donde tú decides, especie por especie, lo que ninguna fuente trae bien. Como el
+repo reemplaza lo que hay en GeoGIS, **los cambios a mano se hacen aquí y no en el admin de
+GeoGIS** (lo que cambies allá se sobrescribe en la siguiente corrida):
 
 | Columna | Qué poner |
 |---|---|
