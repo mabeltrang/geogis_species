@@ -21,6 +21,7 @@ VEDAS_NACIONALES_CSV = VEDAS / "vedas_nacionales.csv"
 VEDAS_REGIONALES_CSV = VEDAS / "vedas_regionales.csv"
 TAXONOMIA_GBIF_CSV = DATA / "taxonomia_gbif.csv"
 MANUAL_CSV = MANUAL / "manual.csv"
+FAMILIAS_EXCLUIDAS_CSV = MANUAL / "familias_excluidas.csv"
 MAESTRA_CSV = DATA / "maestra.csv"
 
 PUBLICADO = RAIZ / "publicado"

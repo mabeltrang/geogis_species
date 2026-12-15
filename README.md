@@ -14,6 +14,7 @@ sale el archivo que GeoGIS lee.
 | `data/sinonimos.csv` | "Este nombre = esta especie de GeoGIS" (revisado a mano) |
 | `data/sinonimos_sugeridos.csv` | Sinónimos que propone GBIF, para que los revises y pases a `sinonimos.csv` |
 | `data/manual/manual.csv` | Lo que decides tú: nombre común, uso y distribución. Manda sobre todo lo demás |
+| `data/manual/familias_excluidas.csv` | Familias que no van a GeoGIS (hoy: orquídeas y bromelias) |
 | `data/taxonomia_gbif.csv` | Taxonomía consultada en GBIF (caché) |
 | `data/maestra.csv` | **La tabla unificada**: todas las especies con todos sus datos y una columna `revisar` |
 | `publicado/` | **Lo que GeoGIS lee**, con el instructivo para Camilo (`LEEME_para_GeoGIS.md`) |

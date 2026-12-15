@@ -247,6 +247,14 @@ def categoria_veda(mads: str, uicn: str) -> str:
 
 
 # ───────────────────────── armado ─────────────────────────
+def familias_excluidas() -> set[str]:
+    """Familias que no van a GeoGIS (data/manual/familias_excluidas.csv). No
+    afecta a las especies que ya están en GeoGIS."""
+    if not config.FAMILIAS_EXCLUIDAS_CSV.exists():
+        return set()
+    return {f["familia"] for f in leer_csv(config.FAMILIAS_EXCLUIDAS_CSV) if f.get("familia")}
+
+
 def _leer_manual() -> dict[str, dict[str, str]]:
     if not config.MANUAL_CSV.exists():
         escribir_csv(config.MANUAL_CSV, COLUMNAS_MANUAL, [])
@@ -278,12 +286,15 @@ def construir(ind: Indices, vedas: Vedas, gbif: dict[str, Taxon]) -> Resultado:
         cambios_por_especie.setdefault(c.especie, {})[CAMPO_API[c.campo]] = c.despues
     mapa_fam = _mapa_familias(registros)
     manual = _leer_manual()
+    excluidas = familias_excluidas()
 
     filas = []
     for clave in sorted(registros, key=lambda k: registros[k].scientific):
         reg = registros[clave]
         actual = reg.geogis or {}
         tax = _taxonomia(reg, mapa_fam, familias_geogis)
+        if not reg.geogis and tax["family"] in excluidas:
+            continue
         if reg.geogis:
             amenaza = _amenaza_geogis(reg, cambios_por_especie)
             if reg.scientific in dudosos:
