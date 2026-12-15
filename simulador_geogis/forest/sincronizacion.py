@@ -8,6 +8,8 @@ publicado/LEEME_para_GeoGIS.md):
   lo que hay. Nunca se borra nada.
 - Familia inexistente: la especie no se crea (salvo `crear_familias`, que imita
   crearla a mano en el admin).
+- PROPUESTA (si están los archivos): CAR (corporaciones_geogis.csv) y vedas por
+  CAR (vedas_car_geogis.csv), creadas o actualizadas por nomenclatura y fragmento.
 """
 import csv
 from dataclasses import dataclass, field
@@ -15,7 +17,7 @@ from pathlib import Path
 
 from django.db import transaction
 
-from forest.models import FamilySpecie, ProhibitedSpecie, Specie
+from forest.models import Corporation, FamilySpecie, ProhibitedSpecie, Specie, VedaCar
 
 CAMPOS_AUTOMATICOS = ["division", "clase", "order", "gender", "uicn", "mads", "cites"]
 CAMPOS_MANUALES = ["common", "uso", "distribution"]
@@ -23,6 +25,9 @@ CAMPOS_VEDA = ["synonymous", "category", "level", "entity", "validity"]
 CAMPOS_CON_OPCIONES = ["cites", "uicn", "mads", "uso", "distribution"]
 ARCHIVO_ESPECIES = "especies_geogis.csv"
 ARCHIVO_VEDAS = "vedas_geogis.csv"
+ARCHIVO_CORPORACIONES = "corporaciones_geogis.csv"
+ARCHIVO_VEDAS_CAR = "vedas_car_geogis.csv"
+CAMPOS_VEDA_CAR = ["alcance", "nombre_comun", "norma", "tipo", "nota"]
 
 
 class Accion:
@@ -32,6 +37,9 @@ class Accion:
     FAMILIA_CREADA = "familia creada"
     VEDA_CREADA = "veda creada"
     VEDA_ACTUALIZADA = "veda actualizada"
+    CAR_CREADA = "CAR creada"
+    VEDA_CAR_CREADA = "veda por CAR creada"
+    VEDA_CAR_ACTUALIZADA = "veda por CAR actualizada"
 
 
 @dataclass
@@ -113,6 +121,41 @@ def _actualizar(especie: Specie, fila: dict[str, str], familia: FamilySpecie, re
         especie.save()
 
 
+def _sincronizar_corporaciones(filas: list[dict[str, str]], reg: Registro) -> dict[str, Corporation]:
+    cars = {c.nomenclature: c for c in Corporation.objects.all()}
+    for fila in filas:
+        car = cars.get(fila["nomenclature"])
+        if car is None:
+            cars[fila["nomenclature"]] = Corporation.objects.create(
+                nomenclature=fila["nomenclature"], name=fila["name"], nit=fila["nit"])
+            reg.anotar(fila["nomenclature"], Accion.CAR_CREADA)
+        elif fila["nit"] and not car.nit:
+            car.nit = fila["nit"]
+            car.save(update_fields=["nit"])
+    return cars
+
+
+def _sincronizar_vedas_car(filas: list[dict[str, str]], cars: dict[str, Corporation], reg: Registro) -> None:
+    especies = set(Specie.objects.values_list("scientific", flat=True))
+    existentes = {(v.corporation_id, v.fragmento): v for v in VedaCar.objects.all()}
+    for fila in filas:
+        car = cars.get(fila["car"])
+        if car is None:
+            reg.anotar(fila["fragmento"], Accion.SALTADA, "", "", f"la CAR {fila['car']} no existe")
+            continue
+        datos = {c: fila[c] for c in CAMPOS_VEDA_CAR}
+        datos["specie_id"] = fila["scientific"] if fila["scientific"] in especies else None
+        veda = existentes.get((car.id, fila["fragmento"]))
+        if veda is None:
+            VedaCar.objects.create(corporation=car, fragmento=fila["fragmento"], **datos)
+            reg.anotar(f"{fila['car']} · {fila['fragmento']}", Accion.VEDA_CAR_CREADA)
+            continue
+        cambios = {c: v for c, v in datos.items() if getattr(veda, c) != v}
+        if cambios:
+            VedaCar.objects.filter(pk=veda.pk).update(**cambios)
+            reg.anotar(f"{fila['car']} · {fila['fragmento']}", Accion.VEDA_CAR_ACTUALIZADA, ", ".join(cambios))
+
+
 def sincronizar(carpeta: Path, aplicar: bool, crear_familias: bool) -> Registro:
     """Corre la sincronización. Sin `aplicar`, la hace dentro de una transacción
     que se deshace al final (simulacro: muestra lo que haría)."""
@@ -135,6 +178,10 @@ def sincronizar(carpeta: Path, aplicar: bool, crear_familias: bool) -> Registro:
                 _crear(fila, familia, reg)
             else:
                 _actualizar(especie, fila, familia, reg)
+        if (carpeta / ARCHIVO_CORPORACIONES).exists():
+            cars = _sincronizar_corporaciones(leer(carpeta / ARCHIVO_CORPORACIONES), reg)
+            if (carpeta / ARCHIVO_VEDAS_CAR).exists():
+                _sincronizar_vedas_car(leer(carpeta / ARCHIVO_VEDAS_CAR), cars, reg)
         if not aplicar:
             transaction.set_rollback(True)
     return reg

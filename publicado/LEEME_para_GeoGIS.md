@@ -62,8 +62,14 @@ antes de crear sus especies.
 - Si la API puede **crear familias**, o se crean solo en el admin.
 - Cómo representar las **vedas por CAR**: una especie puede estar vedada en varias CAR, pero
   hoy la especie tiene un solo campo `veda` y la Prohibited specie se identifica por nombre
-  científico. ¿La "entidad" de la veda puede ser una Corporation? En el repo ya están todas
-  las vedas por CAR (`data/vedas/vedas_regionales.csv`), listas para cuando se defina.
+  científico. **Propuesta** (ya probada en el simulado, `simulador_geogis/forest/models.py`,
+  modelo `VedaCar`): una tabla nueva con una fila por CAR y por nombre de la norma, enlazada
+  a `Corporation` y, cuando aplica, a `Specie`. El repo ya publica los datos:
+  - `corporaciones_geogis.csv`: las 34 CAR (`nomenclature`, `name`, `nit`).
+  - `vedas_car_geogis.csv`: 399 vedas. Columnas: `car` (nomenclatura), `fragmento` (el nombre
+    tal como aparece en la norma), `alcance` (`especie`, `genero`, `familia` u `otro` = nombre
+    antiguo o común), `scientific` (la especie del catálogo, si aplica), `nombre_comun`,
+    `norma`, `tipo`, `nota`. Clave única: `car` + `fragmento`.
 - El acceso por script: hoy Cloudflare bloquea las llamadas desde Python (error 1010). ¿Qué
   encabezado o herramienta está permitido?
 - La API key que se compartió en capturas de pantalla debe rotarse.

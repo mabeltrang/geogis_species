@@ -101,6 +101,8 @@ desplegable de Familia en el formulario de la especie. El script `cargar` avisa
 - `veda` es una referencia a una "Prohibited specie" y se envía como su nombre científico.
 - Búsqueda: `scientific_name` exacto (sin importar mayúsculas), `common_name` parcial.
 - Nivel de veda solo `NAC` / `INT`; falta saber cómo se representan las vedas por CAR.
+- **"Vedas por CAR (propuesta)" no existe en el GeoGIS real**: es la propuesta para Camilo.
+  En Corporations, cada CAR muestra sus vedas, y en "Vedas por CAR" se filtran por CAR.
 - La categoría de una veda puede quedar vacía (cuando la especie no tiene categoría conocida).
 - Los campos de Corporations (nomenclatura, nombre, NIT) y su relación con las vedas.
 - "Forest engineers" no se replicó: no tiene que ver con especies.

@@ -84,6 +84,7 @@ class Resultado:
     cambios_amenaza: list[Cambio]
     sinonimos_sugeridos: list[dict[str, str]]
     familias_geogis: set[str]
+    generos: set[str] = field(default_factory=set)  # géneros conocidos (para clasificar fragmentos de veda)
 
 
 # ───────────────────────── nombres de las fuentes ─────────────────────────
@@ -328,7 +329,7 @@ def construir(ind: Indices, vedas: Vedas, gbif: dict[str, Taxon]) -> Resultado:
             "gbif": f"{t.match_type} {t.status}".strip() if t else "",
             "revisar": "; ".join(dict.fromkeys(x for x in reg.revisar if x)),
         })
-    return Resultado(filas, cambios, sugeridos, familias_geogis)
+    return Resultado(filas, cambios, sugeridos, familias_geogis, _generos_conocidos(ind, export))
 
 
 def guardar(res: Resultado) -> None:

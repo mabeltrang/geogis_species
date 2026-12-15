@@ -8,8 +8,15 @@ from django.core.management import call_command
 from django.test import TestCase
 from rest_framework.test import APITestCase
 
-from forest.models import FamilySpecie, ProhibitedSpecie, Specie
-from forest.sincronizacion import ARCHIVO_ESPECIES, ARCHIVO_VEDAS, Accion, sincronizar
+from forest.models import Corporation, FamilySpecie, ProhibitedSpecie, Specie, VedaCar
+from forest.sincronizacion import (
+    ARCHIVO_CORPORACIONES,
+    ARCHIVO_ESPECIES,
+    ARCHIVO_VEDAS,
+    ARCHIVO_VEDAS_CAR,
+    Accion,
+    sincronizar,
+)
 
 TECTONA = "/forest/specie/Tectona%20grandis/"
 
@@ -165,6 +172,23 @@ class SincronizacionPublicadoTests(TestCase):
         self.assertEqual((roble.family.name, roble.veda_id), ("Fagaceae", "Quercus humboldtii"))
         segunda = sincronizar(self.carpeta, aplicar=True, crear_familias=True)
         self.assertEqual(segunda.filas, [])
+
+    def test_vedas_por_car_se_enlazan_a_la_especie_y_es_idempotente(self) -> None:
+        (self.carpeta / ARCHIVO_CORPORACIONES).write_text(
+            "nomenclature,name,nit\nCDMB,Corporación de la Meseta de Bucaramanga,\n", encoding="utf-8")
+        (self.carpeta / ARCHIVO_VEDAS_CAR).write_text(
+            "car,fragmento,alcance,scientific,nombre_comun,norma,tipo,nota\n"
+            "CDMB,tectona grandis,especie,Tectona grandis,Teca,Acuerdo 1,total,\n"
+            "CDMB,aniba,genero,,Comino,Acuerdo 1,total,\n"
+            "CORNARE,cedrela,genero,,Cedro,Acuerdo 2,total,\n", encoding="utf-8")
+        reg = sincronizar(self.carpeta, aplicar=True, crear_familias=False)
+        cdmb = Corporation.objects.get(nomenclature="CDMB")
+        self.assertEqual(cdmb.vedas_car.count(), 2)
+        self.assertEqual(VedaCar.objects.get(fragmento="tectona grandis").specie_id, "Tectona grandis")
+        self.assertIsNone(VedaCar.objects.get(fragmento="aniba").specie_id)
+        self.assertEqual(reg.contar(Accion.SALTADA), 2)  # Quercus sin familia y la CAR inexistente
+        segunda = sincronizar(self.carpeta, aplicar=True, crear_familias=False)
+        self.assertEqual([f for f in segunda.filas if f[1] != Accion.SALTADA], [])
 
 
 class LoginSimuladoTests(APITestCase):

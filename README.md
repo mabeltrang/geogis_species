@@ -10,7 +10,7 @@ sale el archivo que GeoGIS lee.
 | Carpeta / archivo | Qué es |
 |---|---|
 | `data/fuentes/` | Listados oficiales tal como se descargan: MADS (`especies_amenazadas_co.csv`), UICN, CITES y especies por zona de vida |
-| `data/vedas/` | Vedas nacionales y por CAR en CSV (antes estaban en `config/vedas.py`). Se editan en Excel |
+| `data/vedas/` | Vedas nacionales y por CAR en CSV (antes estaban en `config/vedas.py`), y la lista de CAR (`corporaciones.csv`). Se editan en Excel |
 | `data/sinonimos.csv` | "Este nombre = esta especie de GeoGIS" (revisado a mano) |
 | `data/sinonimos_sugeridos.csv` | Sinónimos que propone GBIF, para que los revises y pases a `sinonimos.csv` |
 | `data/manual/manual.csv` | Lo que decides tú: nombre común, uso y distribución. Manda sobre todo lo demás |

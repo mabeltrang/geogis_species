@@ -2,6 +2,7 @@
 from especies.amenaza import NOTA_SIN_UICN, cites_de, evaluar
 from especies.cambios import cambios_amenaza
 from especies.fuentes import Indices
+from especies.vedas import Alcance, alcance
 
 
 def _indices() -> Indices:
@@ -68,3 +69,11 @@ def test_nombre_dudoso_no_cambia_por_ausencia() -> None:
 
 def test_solo_genero_no_se_toca() -> None:
     assert cambios_amenaza([_especie("Cedrela sp", mads="No evaluado (NE)")], _indices(), {}) == []
+
+
+def test_alcance_de_fragmentos_de_veda() -> None:
+    generos = {"aniba", "cedrela"}
+    assert alcance("cedrela odorata", generos) == Alcance.ESPECIE
+    assert alcance("aniba", generos) == Alcance.GENERO
+    assert alcance("cyatheaceae", generos) == Alcance.FAMILIA
+    assert alcance("klopstockia quindiuensis", generos) == Alcance.OTRO

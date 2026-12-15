@@ -13,6 +13,7 @@ una palabra (así "aniba" no coincide dentro de otra palabra).
 import importlib.util
 import re
 from dataclasses import dataclass
+from enum import StrEnum
 from pathlib import Path
 
 from especies import config
@@ -48,6 +49,27 @@ class VedaRegional:
 class Vedas:
     nacionales: list[dict[str, str]]
     regionales: list[dict[str, str]]
+
+
+class Alcance(StrEnum):
+    """A qué se refiere un fragmento de veda."""
+
+    ESPECIE = "especie"
+    GENERO = "genero"
+    FAMILIA = "familia"
+    OTRO = "otro"  # nombre antiguo, mal escrito o nombre común
+
+
+SUFIJO_FAMILIA = "aceae"
+
+
+def alcance(fragmento: str, generos: set[str]) -> Alcance:
+    partes = norm_especie(fragmento).split()
+    if len(partes) == 1 and partes[0].endswith(SUFIJO_FAMILIA):
+        return Alcance.FAMILIA
+    if partes and partes[0] in generos:
+        return Alcance.ESPECIE if len(partes) >= 2 else Alcance.GENERO
+    return Alcance.OTRO
 
 
 def _entidad(norma: str) -> str:

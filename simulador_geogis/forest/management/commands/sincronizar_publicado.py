@@ -42,7 +42,8 @@ class Command(BaseCommand):
             w.writerows(reg.filas)
 
         for accion in (Accion.VEDA_CREADA, Accion.VEDA_ACTUALIZADA, Accion.FAMILIA_CREADA,
-                       Accion.CREADA, Accion.ACTUALIZADA, Accion.SALTADA):
+                       Accion.CREADA, Accion.ACTUALIZADA, Accion.SALTADA, Accion.CAR_CREADA,
+                       Accion.VEDA_CAR_CREADA, Accion.VEDA_CAR_ACTUALIZADA):
             self.stdout.write(f"  {accion}: {reg.contar(accion)}")
         estado = "Aplicado en el simulado." if aplicar else "Simulacro: no se cambió nada. Repite con --aplicar."
         self.stdout.write(self.style.SUCCESS(f"{estado} Detalle -> registros/{ruta.name}"))

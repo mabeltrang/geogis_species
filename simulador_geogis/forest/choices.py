@@ -59,3 +59,10 @@ class NivelVeda(models.TextChoices):
 
 class VigenciaVeda(models.TextChoices):
     INDEFINIDA = "IND", "Indefinida"
+
+
+class AlcanceVedaCar(models.TextChoices):
+    ESPECIE = "especie", "Especie"
+    GENERO = "genero", "Género completo"
+    FAMILIA = "familia", "Familia completa"
+    OTRO = "otro", "Otro (nombre antiguo o común)"

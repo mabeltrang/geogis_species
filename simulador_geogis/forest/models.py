@@ -5,6 +5,7 @@ de campo son los que expone la API; lo que no se conoce está marcado como supue
 from django.db import models
 
 from forest.choices import (
+    AlcanceVedaCar,
     ApendiceCites,
     CategoriaVeda,
     Distribucion,
@@ -100,3 +101,37 @@ class Specie(models.Model):
 
     def __str__(self) -> str:
         return self.scientific
+
+
+class VedaCar(models.Model):
+    """PROPUESTA (no existe en el GeoGIS real): vedas regionales por CAR.
+
+    Una fila por CAR y por "fragmento" de la norma: puede ser una especie, un
+    género completo, una familia o un nombre antiguo. Cuando el fragmento es una
+    especie del catálogo, queda enlazada en `specie`.
+    """
+
+    corporation = models.ForeignKey(
+        Corporation, verbose_name="CAR", on_delete=models.CASCADE, related_name="vedas_car"
+    )
+    fragmento = models.CharField("Nombre en la norma", max_length=150)
+    alcance = models.CharField("Alcance", max_length=10, choices=AlcanceVedaCar.choices)
+    specie = models.ForeignKey(
+        Specie, verbose_name="Especie", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="vedas_car",
+    )
+    nombre_comun = models.CharField("Nombre común", max_length=150, blank=True)
+    norma = models.CharField("Norma", max_length=300)
+    tipo = models.CharField("Tipo de veda", max_length=30, blank=True)
+    nota = models.TextField("Nota de la CAR", blank=True)
+
+    class Meta:
+        verbose_name = "veda por CAR (propuesta)"
+        verbose_name_plural = "vedas por CAR (propuesta)"
+        ordering = ["corporation__nomenclature", "fragmento"]
+        constraints = [
+            models.UniqueConstraint(fields=["corporation", "fragmento"], name="veda_car_unica"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.corporation} · {self.fragmento}"
