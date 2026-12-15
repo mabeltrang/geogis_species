@@ -12,6 +12,10 @@ Fase previa: por ahora el repo solo tiene el material de arranque.
 - `semilla/`: script `sincronizar_geogis.py`, exportación de las 225 especies actuales de GeoGIS,
   cambios MADS/CITES ya calculados, sinónimos y la documentación de la API de GeoGIS.
 
+- `simulador_geogis/`: copia de práctica de GeoGIS (admin de especies + API) para correr en tu PC
+  y probar los scripts sin tocar el GeoGIS real. Instrucciones en
+  [simulador_geogis/README.md](simulador_geogis/README.md).
+
 ## Credenciales
 
 Nunca se guardan en el repo. Se leen de variables de entorno o de un archivo `.env`

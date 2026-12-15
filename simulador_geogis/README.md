@@ -1,0 +1,90 @@
+# GeoGIS simulado (solo en tu PC)
+
+Una copia de práctica del catálogo de especies de GeoGIS: el mismo formulario del admin
+("Add Specie") y la misma API (`/forest/specie/`, `/forest/family-specie/`,
+`/forest/prohibited-specie/`). Viene cargada con las 225 especies y 54 familias de
+`semilla/geogis_actual_225.csv`.
+
+Sirve para probar los scripts **sin tocar el GeoGIS real**. Si algo sale mal, se vuelve a cargar
+y queda como nuevo.
+
+> No es el código de GeoGIS: se armó desde el formulario del admin y la documentación de la API.
+> Lo que no se sabe del real está marcado como "Supuesto" en el código (ver la lista al final).
+
+## Primera vez (una sola vez)
+
+En PowerShell, desde la carpeta del repo (`Documents\UNERGY\Desarrollo\geogis_species`):
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r simulador_geogis\requirements.txt
+cd simulador_geogis
+..\.venv\Scripts\python.exe manage.py migrate
+..\.venv\Scripts\python.exe manage.py cargar_semilla
+..\.venv\Scripts\python.exe manage.py createsuperuser
+```
+
+El último comando te pide un usuario y una contraseña **para el simulado** (inventa unos; no uses
+tu clave del GeoGIS real).
+
+## Cada vez que lo quieras usar
+
+```powershell
+cd Documents\UNERGY\Desarrollo\geogis_species\simulador_geogis
+..\.venv\Scripts\python.exe manage.py runserver
+```
+
+Deja esa ventana abierta y entra en el navegador a:
+
+- Admin: http://127.0.0.1:8000/admin/ (igual al de GeoGIS: Species, Family species,
+  Prohibited species, Corporations)
+- API: http://127.0.0.1:8000/forest/specie/ (con la sesión del admin abierta se ve en el navegador)
+
+Para apagarlo: `Ctrl + C` en esa ventana.
+
+## Volver a dejarlo como el GeoGIS real
+
+```powershell
+..\.venv\Scripts\python.exe manage.py cargar_semilla
+```
+
+Borra especies y familias del simulado y vuelve a cargar las 225. Tu usuario del admin se conserva.
+
+## Probar el script contra el simulado
+
+Con el simulado encendido, en **otra** ventana de PowerShell, desde la carpeta del repo:
+
+```powershell
+$env:GEOGIS_BASE = "http://127.0.0.1:8000"
+$env:GEOGIS_JWT = "token-de-prueba-local"
+.\.venv\Scripts\python.exe semilla\sincronizar_geogis.py probar
+```
+
+`GEOGIS_BASE` es lo que hace que el script hable con el simulado y no con `geogis.uner.gy`.
+Esas variables solo duran mientras esa ventana esté abierta.
+
+`probar` y `cargar` ya funcionan. `revisar`, `corregir` y `preparar` todavía necesitan las reglas
+del repo de compensación; eso se resuelve en la Fase 0.
+
+## Familias que no están en la lista
+
+Igual que en el real, la Familia es una lista desplegable y la API **no** crea familias. Hay dos
+caminos en el admin: el menú **Family species → Add**, o el **+** que aparece al lado del
+desplegable de Familia en el formulario de la especie. El script `cargar` avisa
+"familia no existe en GeoGIS" y no crea esa especie.
+
+## Pruebas automáticas
+
+```powershell
+..\.venv\Scripts\python.exe manage.py test forest
+```
+
+## Supuestos (confirmar con el GeoGIS real / Camilo)
+
+- El nombre científico es la llave de la especie y de la veda (la API no muestra `id`).
+- `veda` es una referencia a una "Prohibited specie" y se envía como su nombre científico.
+- Búsqueda: `scientific_name` exacto (sin importar mayúsculas), `common_name` parcial.
+- Nivel de veda solo `NAC` / `INT`; falta saber cómo se representan las vedas por CAR.
+- Los campos de Corporations (nomenclatura, nombre, NIT) y su relación con las vedas.
+- "Forest engineers" no se replicó: no tiene que ver con especies.
+- No simula el bloqueo de Cloudflare.
