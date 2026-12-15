@@ -1,0 +1,140 @@
+"""Imita la tarea diaria que GeoGIS haría con publicado/ (contrato en
+publicado/LEEME_para_GeoGIS.md):
+
+- Vedas primero: crea o actualiza las Prohibited species.
+- Especie nueva: se crea con todo.
+- Especie existente: se actualizan solo los campos automáticos; nombre común, uso
+  y distribución se llenan solo si están vacíos. Un dato vacío en el CSV no borra
+  lo que hay. Nunca se borra nada.
+- Familia inexistente: la especie no se crea (salvo `crear_familias`, que imita
+  crearla a mano en el admin).
+"""
+import csv
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from django.db import transaction
+
+from forest.models import FamilySpecie, ProhibitedSpecie, Specie
+
+CAMPOS_AUTOMATICOS = ["division", "clase", "order", "gender", "uicn", "mads", "cites"]
+CAMPOS_MANUALES = ["common", "uso", "distribution"]
+CAMPOS_VEDA = ["synonymous", "category", "level", "entity", "validity"]
+CAMPOS_CON_OPCIONES = ["cites", "uicn", "mads", "uso", "distribution"]
+ARCHIVO_ESPECIES = "especies_geogis.csv"
+ARCHIVO_VEDAS = "vedas_geogis.csv"
+
+
+class Accion:
+    CREADA = "creada"
+    ACTUALIZADA = "actualizada"
+    SALTADA = "saltada"
+    FAMILIA_CREADA = "familia creada"
+    VEDA_CREADA = "veda creada"
+    VEDA_ACTUALIZADA = "veda actualizada"
+
+
+@dataclass
+class Registro:
+    filas: list[tuple[str, str, str, str, str]] = field(default_factory=list)  # especie, acción, campo, antes, después
+
+    def anotar(self, especie: str, accion: str, campo: str = "", antes: str = "", despues: str = "") -> None:
+        self.filas.append((especie, accion, campo, antes, despues))
+
+    def contar(self, accion: str) -> int:
+        return len({f[0] for f in self.filas if f[1] == accion})
+
+
+def leer(ruta: Path) -> list[dict[str, str]]:
+    with open(ruta, newline="", encoding="utf-8-sig") as f:
+        return [{k: (v or "").strip() for k, v in fila.items()} for fila in csv.DictReader(f)]
+
+
+def _opciones_invalidas(fila: dict[str, str]) -> list[str]:
+    malas = []
+    for campo in CAMPOS_CON_OPCIONES:
+        validas = {v for v, _ in Specie._meta.get_field(campo).choices}
+        if fila[campo] and fila[campo] not in validas:
+            malas.append(f"{campo} '{fila[campo]}' no es una opción válida")
+    return malas
+
+
+def _sincronizar_vedas(filas: list[dict[str, str]], reg: Registro) -> None:
+    existentes = {v.scientific: v for v in ProhibitedSpecie.objects.all()}
+    for fila in filas:
+        datos: dict[str, str | None] = {c: fila[c] for c in CAMPOS_VEDA}
+        datos["synonymous"] = fila["synonymous"] or None
+        veda = existentes.get(fila["scientific"])
+        if veda is None:
+            ProhibitedSpecie.objects.create(scientific=fila["scientific"], **datos)
+            reg.anotar(fila["scientific"], Accion.VEDA_CREADA)
+            continue
+        cambios = {c: v for c, v in datos.items() if v and getattr(veda, c) != v}
+        if cambios:
+            ProhibitedSpecie.objects.filter(pk=veda.pk).update(**cambios)
+            reg.anotar(fila["scientific"], Accion.VEDA_ACTUALIZADA, ", ".join(cambios))
+
+
+def _familias(filas: list[dict[str, str]], crear: bool, reg: Registro) -> dict[str, FamilySpecie]:
+    familias = {f.name: f for f in FamilySpecie.objects.all()}
+    if crear:
+        for nombre in sorted({f["family"] for f in filas if f["family"]} - set(familias)):
+            familias[nombre] = FamilySpecie.objects.create(name=nombre)
+            reg.anotar(nombre, Accion.FAMILIA_CREADA)
+    return familias
+
+
+def _crear(fila: dict[str, str], familia: FamilySpecie, reg: Registro) -> None:
+    Specie.objects.create(
+        scientific=fila["scientific"], family=familia, veda_id=fila["veda"] or None,
+        **{c: fila[c] for c in CAMPOS_AUTOMATICOS + CAMPOS_MANUALES},
+    )
+    reg.anotar(fila["scientific"], Accion.CREADA)
+
+
+def _actualizar(especie: Specie, fila: dict[str, str], familia: FamilySpecie, reg: Registro) -> None:
+    cambios: dict[str, object] = {}
+    for campo in CAMPOS_AUTOMATICOS:
+        if fila[campo] and getattr(especie, campo) != fila[campo]:
+            cambios[campo] = fila[campo]
+    for campo in CAMPOS_MANUALES:
+        if fila[campo] and not getattr(especie, campo):
+            cambios[campo] = fila[campo]
+    if especie.family_id != familia.id:
+        cambios["family"] = familia
+    if fila["veda"] and especie.veda_id != fila["veda"]:
+        cambios["veda_id"] = fila["veda"]
+    for campo, valor in cambios.items():
+        antes = especie.family.name if campo == "family" else getattr(especie, campo) or ""
+        despues = valor.name if isinstance(valor, FamilySpecie) else valor
+        reg.anotar(especie.scientific, Accion.ACTUALIZADA, campo, str(antes), str(despues))
+        setattr(especie, campo, valor)
+    if cambios:
+        especie.save()
+
+
+def sincronizar(carpeta: Path, aplicar: bool, crear_familias: bool) -> Registro:
+    """Corre la sincronización. Sin `aplicar`, la hace dentro de una transacción
+    que se deshace al final (simulacro: muestra lo que haría)."""
+    especies_csv = leer(carpeta / ARCHIVO_ESPECIES)
+    vedas_csv = leer(carpeta / ARCHIVO_VEDAS)
+    reg = Registro()
+    with transaction.atomic():
+        _sincronizar_vedas(vedas_csv, reg)
+        familias = _familias(especies_csv, crear_familias, reg)
+        actuales = {e.scientific: e for e in Specie.objects.select_related("family")}
+        for fila in especies_csv:
+            invalidas = _opciones_invalidas(fila)
+            familia = familias.get(fila["family"])
+            if invalidas or familia is None:
+                motivo = "; ".join(invalidas) or f"la familia {fila['family'] or '(vacía)'} no existe"
+                reg.anotar(fila["scientific"], Accion.SALTADA, "", "", motivo)
+                continue
+            especie = actuales.get(fila["scientific"])
+            if especie is None:
+                _crear(fila, familia, reg)
+            else:
+                _actualizar(especie, fila, familia, reg)
+        if not aplicar:
+            transaction.set_rollback(True)
+    return reg

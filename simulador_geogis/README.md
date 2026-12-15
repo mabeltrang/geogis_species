@@ -50,6 +50,21 @@ Para apagarlo: `Ctrl + C` en esa ventana.
 
 Borra especies y familias del simulado y vuelve a cargar las 225. Tu usuario del admin se conserva.
 
+## Llenarlo con lo que publica el repo (como lo haría GeoGIS)
+
+Después de `python -m especies todo` en la carpeta del repo:
+
+```powershell
+..\.venv\Scripts\python.exe manage.py sincronizar_publicado
+..\.venv\Scripts\python.exe manage.py sincronizar_publicado --aplicar --crear-familias
+```
+
+El primero es un simulacro (dice qué haría). El segundo crea las especies nuevas y las vedas,
+actualiza solo los campos automáticos de las que ya existen y no toca nombre común, uso ni
+distribución si ya están llenos. `--crear-familias` imita que alguien cree a mano en el admin
+las familias que faltan; sin él, esas especies se saltan. El detalle de cada corrida queda en
+`registros/`.
+
 ## Probar el script contra el simulado
 
 Con el simulado encendido, en **otra** ventana de PowerShell, desde la carpeta del repo:
@@ -85,6 +100,7 @@ desplegable de Familia en el formulario de la especie. El script `cargar` avisa
 - `veda` es una referencia a una "Prohibited specie" y se envía como su nombre científico.
 - Búsqueda: `scientific_name` exacto (sin importar mayúsculas), `common_name` parcial.
 - Nivel de veda solo `NAC` / `INT`; falta saber cómo se representan las vedas por CAR.
+- La categoría de una veda puede quedar vacía (cuando la especie no tiene categoría conocida).
 - Los campos de Corporations (nomenclatura, nombre, NIT) y su relación con las vedas.
 - "Forest engineers" no se replicó: no tiene que ver con especies.
 - No simula el bloqueo de Cloudflare.

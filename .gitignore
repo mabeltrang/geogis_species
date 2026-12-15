@@ -18,3 +18,10 @@ venv/
 
 # GeoGIS simulado: base de datos local
 simulador_geogis/db.sqlite3
+simulador_geogis/credenciales_simulado.txt
+
+# Salidas regenerables (Excel de cambios y vedas por CAR)
+salidas/
+
+# GeoGIS simulado: registros de sincronización
+simulador_geogis/registros/

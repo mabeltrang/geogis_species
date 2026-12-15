@@ -1,10 +1,15 @@
 """Pruebas del GeoGIS simulado: verifican que responda como dice la documentación."""
+import tempfile
+from pathlib import Path
+
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
+from django.test import TestCase
 from rest_framework.test import APITestCase
 
-from forest.models import FamilySpecie, Specie
+from forest.models import FamilySpecie, ProhibitedSpecie, Specie
+from forest.sincronizacion import ARCHIVO_ESPECIES, ARCHIVO_VEDAS, Accion, sincronizar
 
 TECTONA = "/forest/specie/Tectona%20grandis/"
 
@@ -99,6 +104,58 @@ class ApiGeoGISSimuladaTests(APITestCase):
     def test_api_no_crea_familias(self) -> None:
         r = self.client.post("/forest/family-specie/", {"name": "Nueva"}, format="json")
         self.assertEqual(r.status_code, 405)
+
+
+COLUMNAS_PUBLICADO = (
+    "scientific,common,division,clase,order,gender,cites,uicn,mads,uso,distribution,family,veda"
+)
+
+
+class SincronizacionPublicadoTests(TestCase):
+    """La sincronización respeta el contrato de publicado/LEEME_para_GeoGIS.md."""
+
+    def setUp(self) -> None:
+        self.carpeta = Path(tempfile.mkdtemp())
+        fam = FamilySpecie.objects.create(name="Lamiaceae")
+        Specie.objects.create(
+            scientific="Tectona grandis", common="Teca", division="Magnoliophyta", clase="",
+            order="Lamiales", gender="Tectona", cites="No aplica", uicn="Preocupación menor (LC)",
+            mads="No aplica (NA)", uso="Actividades productivas", distribution="Cosmopolita", family=fam,
+        )
+        filas = [
+            "Tectona grandis,Otro nombre,Tracheophyta,Magnoliopsida,Lamiales,Tectona,No aplica,"
+            "Peligro (EN),No aplica (NA),Otro,Endémica,Lamiaceae,",
+            "Quercus humboldtii,Roble,Tracheophyta,Magnoliopsida,Fagales,Quercus,No aplica,"
+            "Vulnerable (VU),Vulnerable (VU),,,Fagaceae,Quercus humboldtii",
+        ]
+        (self.carpeta / ARCHIVO_ESPECIES).write_text(
+            "\n".join([COLUMNAS_PUBLICADO, *filas]) + "\n", encoding="utf-8")
+        (self.carpeta / ARCHIVO_VEDAS).write_text(
+            "scientific,synonymous,category,level,entity,validity\n"
+            "Quercus humboldtii,,VU,NAC,INDERENA,IND\n", encoding="utf-8")
+
+    def test_simulacro_no_cambia_nada(self) -> None:
+        sincronizar(self.carpeta, aplicar=False, crear_familias=True)
+        self.assertEqual(Specie.objects.count(), 1)
+        self.assertEqual(ProhibitedSpecie.objects.count(), 0)
+
+    def test_actualiza_automaticos_y_respeta_manuales(self) -> None:
+        sincronizar(self.carpeta, aplicar=True, crear_familias=False)
+        teca = Specie.objects.get(pk="Tectona grandis")
+        self.assertEqual((teca.uicn, teca.division, teca.clase), ("Peligro (EN)", "Tracheophyta", "Magnoliopsida"))
+        self.assertEqual((teca.common, teca.uso, teca.distribution), ("Teca", "Actividades productivas", "Cosmopolita"))
+
+    def test_familia_inexistente_se_salta(self) -> None:
+        reg = sincronizar(self.carpeta, aplicar=True, crear_familias=False)
+        self.assertFalse(Specie.objects.filter(pk="Quercus humboldtii").exists())
+        self.assertEqual(reg.contar(Accion.SALTADA), 1)
+
+    def test_crea_con_familia_y_veda_y_es_idempotente(self) -> None:
+        sincronizar(self.carpeta, aplicar=True, crear_familias=True)
+        roble = Specie.objects.get(pk="Quercus humboldtii")
+        self.assertEqual((roble.family.name, roble.veda_id), ("Fagaceae", "Quercus humboldtii"))
+        segunda = sincronizar(self.carpeta, aplicar=True, crear_familias=True)
+        self.assertEqual(segunda.filas, [])
 
 
 class LoginSimuladoTests(APITestCase):

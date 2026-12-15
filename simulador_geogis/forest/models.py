@@ -42,9 +42,10 @@ class Corporation(models.Model):
 class ProhibitedSpecie(models.Model):
     # Supuesto: la API no muestra id, así que el nombre científico es la llave.
     scientific = models.CharField("Nombre científico", max_length=150, primary_key=True)
-    synonymous = models.CharField("Sinónimos", max_length=300, blank=True, null=True)
+    synonymous = models.CharField("Sinónimos", max_length=1000, blank=True, null=True)
+    # Supuesto: puede quedar vacía si la especie no tiene categoría conocida.
     category = models.CharField(
-        "Categoría de amenaza", max_length=2, choices=CategoriaVeda.choices
+        "Categoría de amenaza", max_length=2, choices=CategoriaVeda.choices, blank=True
     )
     level = models.CharField("Nivel de la veda", max_length=3, choices=NivelVeda.choices)
     entity = models.CharField("Entidad que establece la veda", max_length=100)

@@ -1,22 +1,78 @@
 # geogis_species
 
-Repositorio de especies de Unergy: la fuente de verdad para llenar y mantener el catálogo
-de especies de GeoGIS (taxonomía, nombre común, UICN, MADS, CITES, veda, uso y distribución).
+Repositorio de especies de Unergy: la **fuente de verdad** para llenar y mantener el catálogo de
+especies de GeoGIS (taxonomía, nombre común, UICN, MADS, CITES, veda, uso y distribución).
+Aquí se junta todo lo que ya estaba levantado en la app de compensación y en GeoGIS, y de aquí
+sale el archivo que GeoGIS lee.
 
-## Estado
+## Qué hay
 
-Fase previa: por ahora el repo solo tiene el material de arranque.
+| Carpeta / archivo | Qué es |
+|---|---|
+| `data/fuentes/` | Listados oficiales tal como se descargan: MADS (`especies_amenazadas_co.csv`), UICN, CITES y especies por zona de vida |
+| `data/vedas/` | Vedas nacionales y por CAR en CSV (antes estaban en `config/vedas.py`). Se editan en Excel |
+| `data/sinonimos.csv` | "Este nombre = esta especie de GeoGIS" (revisado a mano) |
+| `data/sinonimos_sugeridos.csv` | Sinónimos que propone GBIF, para que los revises y pases a `sinonimos.csv` |
+| `data/manual/manual.csv` | Lo que decides tú: nombre común, uso y distribución. Manda sobre todo lo demás |
+| `data/taxonomia_gbif.csv` | Taxonomía consultada en GBIF (caché) |
+| `data/maestra.csv` | **La tabla unificada**: todas las especies con todos sus datos y una columna `revisar` |
+| `publicado/` | **Lo que GeoGIS lee**, con el instructivo para Camilo (`LEEME_para_GeoGIS.md`) |
+| `salidas/` | Excel para trabajar a mano (no se sube a GitHub; se regenera) |
+| `reglas/` | Tus reglas curadas, copiadas sin cambios del repo de compensación |
+| `especies/` | El código que lo arma todo |
+| `simulador_geogis/` | Copia de práctica de GeoGIS para probar sin tocar el real ([instrucciones](simulador_geogis/README.md)) |
+| `semilla/` | Material de arranque: exportación de las 225 especies de GeoGIS, cambios esperados, script original y documentación de la API |
 
-- `PROMPT_claude_code_geogis_especies.md`: instrucciones completas del proyecto (objetivo,
-  reglas de negocio, arquitectura propuesta y fases).
-- `semilla/`: script `sincronizar_geogis.py`, exportación de las 225 especies actuales de GeoGIS,
-  cambios MADS/CITES ya calculados, sinónimos y la documentación de la API de GeoGIS.
+## Cómo se arma
 
-- `simulador_geogis/`: copia de práctica de GeoGIS (admin de especies + API) para correr en tu PC
-  y probar los scripts sin tocar el GeoGIS real. Instrucciones en
-  [simulador_geogis/README.md](simulador_geogis/README.md).
+En PowerShell, desde esta carpeta. La primera vez:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt -r simulador_geogis\requirements.txt
+```
+
+Cada vez que cambies una fuente, una veda, un sinónimo o `data/manual/manual.csv`:
+
+```powershell
+.\.venv\Scripts\python.exe -m especies todo
+```
+
+Si agregaste especies nuevas a alguna fuente, antes corre `gbif` (necesita internet):
+
+```powershell
+.\.venv\Scripts\python.exe -m especies gbif
+```
+
+Otros comandos: `verificar` (compara con los 57 cambios esperados), `maestra`, `publicar --car CORANTIOQUIA CDMB`
+(Excel de vedas solo de esas CAR). Ayuda: `.\.venv\Scripts\python.exe -m especies -h`.
+
+## Qué produce
+
+- `data/maestra.csv`: unión de GeoGIS (225), MADS (1.130), zona de vida (97) y especies nombradas en vedas,
+  sin duplicados (usa sinónimos y el nombre aceptado de GBIF).
+- `publicado/especies_geogis.csv`, `vedas_geogis.csv`, `familias_geogis.csv`.
+- `salidas/cambios_geogis.xlsx`: "valor actual → valor nuevo" de las especies que ya están en GeoGIS
+  (amenaza, taxonomía, veda), más las especies nuevas y las familias que hay que crear.
+- `salidas/vedas_por_car.xlsx`: vedas nacionales y una hoja por CAR.
+
+## Reglas (ya decididas)
+
+- **MADS**: si la especie no está en el listado → `No aplica (NA)`.
+- **CITES**: la fila de la especie manda sobre la del género (aunque diga NC); los géneros mixtos (II/NC) no
+  se heredan.
+- **UICN**: si no aparece, no se cambia (el listado tiene huecos).
+- **"Genero sp"**: UICN y MADS NA, salvo géneros de alta amenaza; CITES hereda el género. No se corrigen solos.
+- **Automáticos** (el repo manda): división, clase, orden, género, familia, UICN, MADS, CITES, veda.
+  **Manuales** (los decides tú): nombre común, uso, distribución.
+- Una especie de GeoGIS nunca se renombra sola; su familia tampoco cambia si ya existe en GeoGIS.
+
+## Pruebas
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest
+```
 
 ## Credenciales
 
-Nunca se guardan en el repo. Se leen de variables de entorno o de un archivo `.env`
-(que está en `.gitignore`).
+Nunca se guardan en el repo. Se leen de variables de entorno o de un archivo `.env` (que está en `.gitignore`).
