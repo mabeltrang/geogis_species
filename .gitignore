@@ -1,0 +1,17 @@
+# Credenciales: nunca al repo
+.env
+.env.*
+!.env.example
+
+# Respaldos y archivos de trabajo generados por los scripts
+respaldo_geogis_*.json
+revision_geogis.xlsx
+cambios_propuestos.csv
+fichas.csv
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
