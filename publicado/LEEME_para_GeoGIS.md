@@ -151,6 +151,12 @@ Así se ve en el admin:
   y búsqueda por nombre.
 - En la ficha de cada **especie** aparece en qué CAR está vedada.
 
+> **Permisos:** la tabla nueva nace sin permisos para nadie, así que los forestales no la
+> ven en el menú hasta que se los den. Después de migrar, dar al grupo **Forestal** los
+> mismos permisos que ya tiene sobre `Prohibited species` (ver, agregar, cambiar y borrar
+> "veda por CAR"), desde el admin en *Groups → Forestal*. Probado en una copia de GeoGIS:
+> sin este paso, la tabla existe pero el usuario forestal no la ve.
+
 > **Para ajustar:** asumimos que `Corporation` tiene los campos `nomenclature` (por
 > ejemplo `CDMB`), `name` y `nit`, porque así se ve en el admin. Si se llaman distinto,
 > cambia esos nombres en el código de abajo.

@@ -1,8 +1,8 @@
 {% extends "admin/change_form.html" %}
 {% comment %}
-  Ficha de una especie: encabezado tipo etiqueta de herbario, foto de referencia y escala de la
-  Lista Roja. Los datos los arma validation/forest/species_sheet.py (contexto "ficha"); al crear
-  una especie no hay ficha y el formulario se ve como siempre.
+  Ficha de una especie: encabezado tipo etiqueta de herbario, foto de referencia, escala de la
+  Lista Roja y vedas. Los datos los arma validation/forest/species_sheet.py (contexto "ficha");
+  al crear una especie no hay ficha y el formulario se ve como siempre.
 
   La foto la pide el navegador a la API pública de iNaturalist (sin clave) al abrir la ficha: no
   se guarda en GeoGIS. Solo se muestra si iNaturalist tiene la especie con ese mismo nombre, y
@@ -46,7 +46,19 @@
     </div>
     <div class="ficha-dato">
       <dt>Veda</dt>
-      <dd>{% if ficha.veda %}<em>{{ ficha.veda }}</em>{% else %}Sin veda{% endif %}</dd>
+      <dd>{% if ficha.veda %}<em>{{ ficha.veda }}</em>{% else %}Sin veda nacional{% endif %}</dd>
+    </div>
+    <div class="ficha-dato">
+      <dt>Veda CAR</dt>
+      <dd>
+        {% if ficha.car_vedas %}
+        <ul class="vedas-car">
+          {% for veda in ficha.car_vedas %}
+          <li title="{{ veda.details }}"><strong>{{ veda.car }}</strong>{% if veda.temporary %} · temporal{% endif %}</li>
+          {% endfor %}
+        </ul>
+        {% else %}Ninguna{% endif %}
+      </dd>
     </div>
   </dl>
 </section>

@@ -399,6 +399,28 @@
     margin: 0;
     font-size: 0.85rem;
 }
+:is(:root body.admin-interface, body) .vedas-car {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+:is(:root body.admin-interface, body) .vedas-car li {
+    display: inline-block;
+    list-style: none;
+    margin: 0;
+    padding: 1px 8px;
+    border: 1px solid var(--corteza);
+    border-radius: 3px;
+    font-size: 0.78rem;
+    cursor: help;
+}
+:is(:root body.admin-interface, body) .vedas-car strong {
+    color: var(--corteza);
+    font-weight: 600;
+}
 :is(:root body.admin-interface, body) .fuera-escala {
     color: var(--tinta-suave);
 }

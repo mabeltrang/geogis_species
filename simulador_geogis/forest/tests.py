@@ -261,6 +261,14 @@ class FichaForestalTests(TestCase):
         self.assertContains(respuesta, '<li class="lr-en activo"', html=False)
         self.assertContains(respuesta, "Estado de conservación")
 
+    def test_veda_car_por_genero_en_ficha_y_lista(self) -> None:
+        Specie.objects.filter(pk=self.especie.pk).update(gender="Cedrela")  # como lo deja la sincronización
+        cdmb = Corporation.objects.create(nomenclature="CDMB", name="CDMB")
+        VedaCar.objects.create(corporation=cdmb, fragmento="cedrela", alcance="genero", norma="Res. 1986/1984 CDMB")
+        ficha = self.client.get(f"/admin/forest/specie/{self.especie.pk}/change/")
+        self.assertContains(ficha, "<strong>CDMB</strong>", html=False)
+        self.assertContains(self.client.get("/admin/forest/specie/"), "Veda CAR")
+
     def test_titulos_en_espanol(self) -> None:
         self.assertContains(self.client.get("/admin/forest/specie/"), "<h1>Especies</h1>", html=True)
         self.assertContains(self.client.get("/admin/forest/familyspecie/"), "Amenazadas (VU, EN, CR)")

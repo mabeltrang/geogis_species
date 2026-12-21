@@ -1,5 +1,5 @@
 from django.contrib import admin
-from django.db.models import Count, Q, QuerySet
+from django.db.models import Count, OuterRef, Q, QuerySet, Subquery, Value
 from django.http import HttpRequest
 from django.urls import reverse
 from django.utils.html import format_html
@@ -17,6 +17,15 @@ class TituloEnEspanolMixin:
         if self.titulo_lista:
             extra_context = {"title": self.titulo_lista, **(extra_context or {})}
         return super().changelist_view(request, extra_context)
+
+
+def vedas_que_alcanzan(scientific, genero, familia) -> Q:
+    """Vedas por CAR que alcanzan a una especie: por la especie, su género o su familia completos."""
+    return (
+        Q(specie_id=scientific)
+        | Q(alcance="genero", fragmento__iexact=genero)
+        | Q(alcance="familia", fragmento__iexact=familia)
+    )
 
 
 class VedaCarDeEspecieInline(admin.TabularInline):
@@ -49,11 +58,23 @@ class SpecieAdmin(TituloEnEspanolMixin, admin.ModelAdmin):
     def conservacion(self, obj: Specie) -> str:
         return conservation_badges(obj)
 
+    def get_queryset(self, request: HttpRequest) -> QuerySet[Specie]:
+        # Número de CAR con una veda que alcanza a la especie (por especie, género o familia)
+        alcanzan = (
+            VedaCar.objects.filter(vedas_que_alcanzan(OuterRef("scientific"), OuterRef("gender"), OuterRef("family__name")))
+            .order_by().annotate(grupo=Value(1)).values("grupo")
+            .annotate(n=Count("corporation", distinct=True)).values("n")
+        )
+        return super().get_queryset(request).annotate(n_car_vedas=Subquery(alcanzan))
+
     def change_view(self, request: HttpRequest, object_id: str, form_url: str = "", extra_context: dict | None = None):
         contexto = {"title": "Ficha de especie", **(extra_context or {})}
         especie = self.get_object(request, object_id)
         if especie is not None:
-            contexto["ficha"] = species_sheet(especie)
+            genero = especie.gender or especie.scientific.split()[0]
+            familia = especie.family.name if especie.family_id else None
+            vedas_car = VedaCar.objects.filter(vedas_que_alcanzan(especie.scientific, genero, familia)).select_related("corporation")
+            contexto["ficha"] = species_sheet(especie, vedas_car)
         return super().change_view(request, object_id, form_url, contexto)
 
     def add_view(self, request: HttpRequest, form_url: str = "", extra_context: dict | None = None):

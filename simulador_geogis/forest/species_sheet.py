@@ -67,8 +67,12 @@ def red_list_scale(source: str, value: str | None) -> dict:
     }
 
 
-def species_sheet(specie) -> dict:
-    """Datos del encabezado de la ficha de una especie."""
+def species_sheet(specie, car_vedas=()) -> dict:
+    """Datos del encabezado de la ficha de una especie.
+
+    `car_vedas` son las vedas por CAR que la alcanzan (por la especie, su género o su
+    familia); se pasan aparte para que este módulo no dependa de los modelos.
+    """
     return {
         "scientific": specie.scientific,
         "common": specie.common or "",
@@ -76,7 +80,18 @@ def species_sheet(specie) -> dict:
         "scales": [red_list_scale("UICN", specie.uicn), red_list_scale("MADS", specie.mads)],
         "cites": specie.cites or "",
         "veda": specie.veda_id or "",
+        "car_vedas": group_car_vedas(car_vedas),
     }
+
+
+def group_car_vedas(car_vedas) -> list[dict]:
+    """Una entrada por CAR: una CAR puede vedar la especie y además su género o familia."""
+    cars: dict[str, dict] = {}
+    for veda in sorted(car_vedas, key=lambda v: (v.corporation.nomenclature, v.fragmento)):
+        car = cars.setdefault(veda.corporation.nomenclature, {"car": veda.corporation.nomenclature, "details": [], "temporary": False})
+        car["details"].append(f"{veda.fragmento} ({veda.get_alcance_display().lower()}): {veda.norma}")
+        car["temporary"] = car["temporary"] or veda.tipo == "temporal"
+    return [{**car, "details": "\n".join(car["details"])} for car in cars.values()]
 
 
 def conservation_badges(specie) -> str:
@@ -91,6 +106,10 @@ def conservation_badges(specie) -> str:
         badges.append(("cites", f"CITES {appendix}"))
     if specie.veda_id:
         badges.append(("veda", "Veda"))
+    # Solo si la lista anotó n_car_vedas (número de CAR con veda que la alcanza)
+    n_cars = getattr(specie, "n_car_vedas", 0)
+    if n_cars:
+        badges.append(("veda", f"Veda CAR ×{n_cars}" if n_cars > 1 else "Veda CAR"))
     if not badges:
         return format_html('<span class="sin-amenaza">{}</span>', "—")
     return format_html_join("", '<span class="insignia {}">{}</span>', badges)

@@ -103,6 +103,8 @@ afectaría a especies, familias, vedas y corporaciones; el resto de GeoGIS queda
   con su autor y licencia, y un enlace a su página. La pide el navegador al abrir la ficha (no se
   guarda nada, no necesita clave ni registro). Si iNaturalist no tiene la especie con ese mismo
   nombre, o es un "Género sp.", no sale foto.
+- **Vedas por CAR en la ficha**: una etiqueta por cada CAR que veda la especie, contando las
+  vedas de su género o su familia completos. En la lista de especies sale "Veda CAR ×n".
 - **Lista de especies**: columna *Conservación* con códigos cortos (`UICN VU`, `MADS EN`,
   `CITES II`, `Veda`) para ver de un vistazo qué está amenazado. Nombre científico y
   género en cursiva, como se escriben en botánica.
