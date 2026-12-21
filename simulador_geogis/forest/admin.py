@@ -1,10 +1,22 @@
 from django.contrib import admin
-from django.db.models import Count, QuerySet
+from django.db.models import Count, Q, QuerySet
 from django.http import HttpRequest
 from django.urls import reverse
 from django.utils.html import format_html
 
 from forest.models import Corporation, FamilySpecie, ProhibitedSpecie, Specie, VedaCar
+from forest.species_sheet import SPECIES_FIELDSETS, THREATENED_VALUES, conservation_badges, species_sheet
+
+
+class TituloEnEspanolMixin:
+    """Título de la lista en español, como en la propuesta para GeoGIS."""
+
+    titulo_lista = ""
+
+    def changelist_view(self, request: HttpRequest, extra_context: dict | None = None):
+        if self.titulo_lista:
+            extra_context = {"title": self.titulo_lista, **(extra_context or {})}
+        return super().changelist_view(request, extra_context)
 
 
 class VedaCarDeEspecieInline(admin.TabularInline):
@@ -23,27 +35,57 @@ class VedaCarDeEspecieInline(admin.TabularInline):
 
 
 @admin.register(Specie)
-class SpecieAdmin(admin.ModelAdmin):
-    # Mismo orden de campos que el formulario "Add Specie" del GeoGIS real.
-    fields = [
-        "scientific", "common", "division", "clase", "order", "gender", "cites",
-        "uicn", "mads", "uso", "distribution", "family", "veda",
-    ]
-    list_display = ["scientific", "common", "family", "uicn", "mads", "cites"]
+class SpecieAdmin(TituloEnEspanolMixin, admin.ModelAdmin):
+    # Ficha técnica: Taxonomía, Estado de conservación, Uso y distribución (propuesta).
+    titulo_lista = "Especies"
+    fieldsets = SPECIES_FIELDSETS
+    list_display = ["scientific", "conservacion", "common", "family", "uicn", "mads", "cites"]
     list_filter = ["uicn", "mads", "cites", "uso", "distribution", "family"]
     search_fields = ["scientific", "common", "gender"]
     list_select_related = ["family"]
     inlines = [VedaCarDeEspecieInline]
 
+    @admin.display(description="Conservación")
+    def conservacion(self, obj: Specie) -> str:
+        return conservation_badges(obj)
+
+    def change_view(self, request: HttpRequest, object_id: str, form_url: str = "", extra_context: dict | None = None):
+        contexto = {"title": "Ficha de especie", **(extra_context or {})}
+        especie = self.get_object(request, object_id)
+        if especie is not None:
+            contexto["ficha"] = species_sheet(especie)
+        return super().change_view(request, object_id, form_url, contexto)
+
+    def add_view(self, request: HttpRequest, form_url: str = "", extra_context: dict | None = None):
+        contexto = {"title": "Nueva especie", **(extra_context or {})}
+        return super().add_view(request, form_url, contexto)
+
 
 @admin.register(FamilySpecie)
-class FamilySpecieAdmin(admin.ModelAdmin):
-    list_display = ["id", "name"]
+class FamilySpecieAdmin(TituloEnEspanolMixin, admin.ModelAdmin):
+    titulo_lista = "Familias botánicas"
+    list_display = ["id", "name", "especies", "amenazadas"]
     search_fields = ["name"]
+
+    def get_queryset(self, request: HttpRequest) -> QuerySet[FamilySpecie]:
+        amenazada = Q(species__uicn__in=THREATENED_VALUES) | Q(species__mads__in=THREATENED_VALUES)
+        return super().get_queryset(request).annotate(
+            n_especies=Count("species", distinct=True),
+            n_amenazadas=Count("species", filter=amenazada, distinct=True),
+        )
+
+    @admin.display(description="Número de especies", ordering="n_especies")
+    def especies(self, obj: FamilySpecie) -> int:
+        return obj.n_especies
+
+    @admin.display(description="Amenazadas (VU, EN, CR)", ordering="n_amenazadas")
+    def amenazadas(self, obj: FamilySpecie) -> int | str:
+        return obj.n_amenazadas or "—"
 
 
 @admin.register(ProhibitedSpecie)
-class ProhibitedSpecieAdmin(admin.ModelAdmin):
+class ProhibitedSpecieAdmin(TituloEnEspanolMixin, admin.ModelAdmin):
+    titulo_lista = "Especies en veda"
     list_display = ["scientific", "category", "level", "entity", "validity"]
     list_filter = ["category", "level", "entity"]
     search_fields = ["scientific", "synonymous"]
@@ -61,7 +103,8 @@ class VedaCarInline(admin.TabularInline):
 
 
 @admin.register(Corporation)
-class CorporationAdmin(admin.ModelAdmin):
+class CorporationAdmin(TituloEnEspanolMixin, admin.ModelAdmin):
+    titulo_lista = "Corporaciones autónomas regionales"
     list_display = ["id", "nomenclature", "name", "nit", "vedas"]
     search_fields = ["nomenclature", "name"]
     inlines = [VedaCarInline]

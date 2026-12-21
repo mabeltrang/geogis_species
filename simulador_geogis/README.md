@@ -90,6 +90,29 @@ caminos en el admin: el menú **Family species → Add**, o el **+** que aparece
 desplegable de Familia en el formulario de la especie. El script `cargar` avisa
 "familia no existe en GeoGIS" y no crea esa especie.
 
+## Aspecto forestal (propuesta para GeoGIS)
+
+Las páginas de especies del simulado tienen el aspecto que se le propone a GeoGIS. Solo
+afectaría a especies, familias, vedas y corporaciones; el resto de GeoGIS quedaría igual.
+
+- **Ficha de la especie**: arriba, una etiqueta tipo herbario (familia en mayúsculas,
+  nombre científico en cursiva y nombre común) con la escala de la Lista Roja
+  (LC · NT · VU · EN · CR · EW · EX) marcada para UICN y MADS, más CITES y veda.
+  Debajo, el formulario agrupado en *Taxonomía*, *Estado de conservación* y *Uso y distribución*.
+- **Lista de especies**: columna *Conservación* con códigos cortos (`UICN VU`, `MADS EN`,
+  `CITES II`, `Veda`) para ver de un vistazo qué está amenazado. Nombre científico y
+  género en cursiva, como se escriben en botánica.
+- **Familias**: cuántas especies tiene cada una y cuántas están amenazadas (VU, EN o CR).
+- Títulos en español y colores de bosque, sin degradados.
+
+Archivos (si cambias uno, cambia también la copia en la propuesta para GeoGIS):
+
+| Archivo | Qué hace |
+|---|---|
+| `forest/static/forest/especies_admin.css` | Colores, letra y diseño de las páginas |
+| `forest/species_sheet.py` | Arma la ficha, la escala de la Lista Roja y las insignias |
+| `forest/templates/admin/forest/specie/change_form.html` | La ficha de herbario sobre el formulario |
+
 ## Pruebas automáticas
 
 ```powershell

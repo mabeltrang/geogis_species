@@ -224,3 +224,43 @@ class LoginSimuladoTests(APITestCase):
     def test_login_incorrecto_responde_401(self) -> None:
         r = self.client.post("/auth/login/", {"username": "miguel", "password": "x"}, format="json")
         self.assertEqual(r.status_code, 401)
+
+
+class FichaForestalTests(TestCase):
+    """Ficha de la especie y columna de conservación (propuesta de aspecto forestal)."""
+
+    def setUp(self) -> None:
+        familia = FamilySpecie.objects.create(name="Meliaceae")
+        self.especie = Specie.objects.create(
+            scientific="Cedrela odorata", common="Cedro", family=familia,
+            uicn="Vulnerable (VU)", mads="Peligro (EN)", cites="Apéndice II",
+        )
+        self.admin = get_user_model().objects.create_superuser("ficha", "ficha@example.com", "clave-de-prueba")
+        self.client.force_login(self.admin)
+
+    def test_codigo_de_amenaza(self) -> None:
+        from forest.species_sheet import threat_code
+
+        self.assertEqual(threat_code("Peligro crítico (CR)"), "CR")
+        self.assertEqual(threat_code("No aplica"), "")
+        self.assertEqual(threat_code(None), "")
+
+    def test_insignias_de_la_lista(self) -> None:
+        from forest.species_sheet import conservation_badges
+
+        html = conservation_badges(self.especie)
+        self.assertIn("UICN VU", html)
+        self.assertIn("MADS EN", html)
+        self.assertIn("CITES II", html)
+        self.assertNotIn("Veda", html)
+
+    def test_ficha_muestra_la_escala_de_la_lista_roja(self) -> None:
+        respuesta = self.client.get(f"/admin/forest/specie/{self.especie.pk}/change/")
+        self.assertContains(respuesta, "MELIACEAE")
+        self.assertContains(respuesta, '<li class="lr-vu activo"', html=False)
+        self.assertContains(respuesta, '<li class="lr-en activo"', html=False)
+        self.assertContains(respuesta, "Estado de conservación")
+
+    def test_titulos_en_espanol(self) -> None:
+        self.assertContains(self.client.get("/admin/forest/specie/"), "<h1>Especies</h1>", html=True)
+        self.assertContains(self.client.get("/admin/forest/familyspecie/"), "Amenazadas (VU, EN, CR)")

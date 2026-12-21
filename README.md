@@ -21,7 +21,7 @@ sale el archivo que GeoGIS lee.
 | `salidas/` | Excel para trabajar a mano (no se sube a GitHub; se regenera) |
 | `reglas/` | Tus reglas curadas, copiadas sin cambios del repo de compensación |
 | `especies/` | El código que lo arma todo |
-| `simulador_geogis/` | Copia de práctica de GeoGIS para probar sin tocar el real ([instrucciones](simulador_geogis/README.md)) |
+| `simulador_geogis/` | Copia de práctica de GeoGIS para probar sin tocar el real, con la propuesta de aspecto forestal ([instrucciones](simulador_geogis/README.md)) |
 | `semilla/` | Material de arranque: exportación de las 225 especies de GeoGIS, cambios esperados, script original y documentación de la API |
 
 ## Cómo se arma

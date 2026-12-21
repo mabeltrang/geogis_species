@@ -1,0 +1,45 @@
+{% extends "admin/change_form.html" %}
+{% comment %}
+  Ficha de una especie: encabezado tipo etiqueta de herbario y escala de la Lista Roja.
+  Los datos los arma validation/forest/species_sheet.py (contexto "ficha"); al crear una
+  especie no hay ficha y el formulario se ve como siempre.
+{% endcomment %}
+
+{% block form_top %}
+{% if ficha %}
+<section class="ficha-herbario" aria-label="Ficha de la especie">
+  <div class="ficha-identidad">
+    <p class="ficha-familia">{{ ficha.family|upper|default:"SIN FAMILIA" }}</p>
+    <h2 class="ficha-nombre"><em>{{ ficha.scientific }}</em></h2>
+    <p class="ficha-comun">{{ ficha.common|default:"Sin nombre común" }}</p>
+  </div>
+  <dl class="ficha-conservacion">
+    {% for escala in ficha.scales %}
+    <div class="ficha-dato">
+      <dt>{{ escala.source }}</dt>
+      <dd>
+        {% if escala.on_scale %}
+        <ol class="lista-roja">
+          {% for paso in escala.steps %}
+          <li class="lr-{{ paso.code|lower }}{% if paso.active %} activo{% endif %}" title="{{ paso.name }}">{{ paso.code }}</li>
+          {% endfor %}
+        </ol>
+        {% else %}
+        <span class="fuera-escala">{{ escala.label|default:"Sin dato" }}</span>
+        {% endif %}
+      </dd>
+    </div>
+    {% endfor %}
+    <div class="ficha-dato">
+      <dt>CITES</dt>
+      <dd>{{ ficha.cites|default:"Sin dato" }}</dd>
+    </div>
+    <div class="ficha-dato">
+      <dt>Veda</dt>
+      <dd>{% if ficha.veda %}<em>{{ ficha.veda }}</em>{% else %}Sin veda{% endif %}</dd>
+    </div>
+  </dl>
+</section>
+{% endif %}
+{{ block.super }}
+{% endblock %}
