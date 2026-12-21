@@ -99,6 +99,10 @@ afectaría a especies, familias, vedas y corporaciones; el resto de GeoGIS queda
   nombre científico en cursiva y nombre común) con la escala de la Lista Roja
   (LC · NT · VU · EN · CR · EW · EX) marcada para UICN y MADS, más CITES y veda.
   Debajo, el formulario agrupado en *Taxonomía*, *Estado de conservación* y *Uso y distribución*.
+- **Foto de referencia**: la ficha muestra la foto representativa de la especie en iNaturalist,
+  con su autor y licencia, y un enlace a su página. La pide el navegador al abrir la ficha (no se
+  guarda nada, no necesita clave ni registro). Si iNaturalist no tiene la especie con ese mismo
+  nombre, o es un "Género sp.", no sale foto.
 - **Lista de especies**: columna *Conservación* con códigos cortos (`UICN VU`, `MADS EN`,
   `CITES II`, `Veda`) para ver de un vistazo qué está amenazado. Nombre científico y
   género en cursiva, como se escriben en botánica.

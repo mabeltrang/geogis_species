@@ -180,7 +180,7 @@ class VedaCar(models.Model):
     )
     nombre_comun = models.CharField("Nombre común", max_length=150, blank=True)
     norma = models.CharField("Norma", max_length=300)
-    tipo = models.CharField("Tipo de veda", max_length=30, blank=True)
+    tipo = models.CharField("Tipo de veda", max_length=100, blank=True)  # hay tipos de 58 letras
     nota = models.TextField("Nota de la CAR", blank=True)
 
     class Meta:

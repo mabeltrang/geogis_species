@@ -10,7 +10,7 @@ from especies.fuentes import Indices, cargar_indices
 from especies.geogis import alias_por_especie, leer_export
 from especies.maestra import Resultado, construir
 from especies.publicar import COLUMNAS_ESPECIES
-from especies.vedas import Vedas, cargar, veda_nacional, vedas_regionales
+from especies.vedas import Alcance, Vedas, cargar, veda_nacional, vedas_regionales
 
 # Cambio que no estaba en semilla/cambios_mads_cites_57.csv: aparece porque el
 # alias "Tabebuia ochracea" ya resuelve el nombre y deja de ser dudoso.
@@ -83,3 +83,17 @@ def test_textos_validos_para_geogis(resultado: Resultado) -> None:
 def test_publicado_tiene_las_columnas_de_geogis() -> None:
     with open(config.ESPECIES_PUBLICADO_CSV, encoding="utf-8-sig") as f:
         assert f.readline().strip().split(",") == COLUMNAS_ESPECIES
+
+
+# Largo máximo de cada campo en la tabla VedaCar (simulador y LEEME_para_GeoGIS.md).
+# SQLite no mide el largo, así que sin esta prueba un texto largo solo falla en GeoGIS.
+LARGO_VEDA_CAR = {"fragmento": 150, "nombre_comun": 150, "norma": 300, "tipo": 100}
+
+
+def test_vedas_car_publicadas_caben_en_la_tabla() -> None:
+    filas = leer_csv(config.VEDAS_CAR_PUBLICADO_CSV)
+    alcances = {a.value for a in Alcance}
+    assert {f["alcance"] for f in filas} <= alcances
+    for campo, largo in LARGO_VEDA_CAR.items():
+        largos = [f["fragmento"] for f in filas if len(f[campo]) > largo]
+        assert not largos, f"{campo} pasa de {largo} letras en: {largos}"
