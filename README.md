@@ -1,79 +1,137 @@
-# geogis_species
+# GeoGIS simulado (solo en tu PC)
 
-Repositorio de especies de Unergy: la **fuente de verdad** para llenar y mantener el catálogo de
-especies de GeoGIS (taxonomía, nombre común, UICN, MADS, CITES, veda, uso y distribución).
-Aquí se junta todo lo que ya estaba levantado en la app de compensación y en GeoGIS, y de aquí
-sale el archivo que GeoGIS lee.
+Una copia de práctica del catálogo de especies de GeoGIS: el mismo formulario del admin
+("Add Specie") y la misma API (`/forest/specie/`, `/forest/family-specie/`,
+`/forest/prohibited-specie/`). Viene cargada con las 225 especies y 54 familias de
+`semilla/geogis_actual_225.csv`.
 
-## Qué hay
+Sirve para probar los scripts **sin tocar el GeoGIS real**. Si algo sale mal, se vuelve a cargar
+y queda como nuevo.
 
-| Carpeta / archivo | Qué es |
-|---|---|
-| `data/fuentes/` | Listados oficiales tal como se descargan: MADS (`especies_amenazadas_co.csv`), UICN, CITES y especies por zona de vida |
-| `data/vedas/` | Vedas nacionales y por CAR en CSV (antes estaban en `config/vedas.py`), y la lista de CAR (`corporaciones.csv`). Se editan en Excel |
-| `data/sinonimos.csv` | "Este nombre = esta especie de GeoGIS" (revisado a mano) |
-| `data/sinonimos_sugeridos.csv` | Sinónimos que propone GBIF, para que los revises y pases a `sinonimos.csv` |
-| `data/manual/manual.csv` | Lo que decides tú: nombre común, uso y distribución. Manda sobre todo lo demás |
-| `data/manual/familias_excluidas.csv` | Familias que no van a GeoGIS (hoy: orquídeas y bromelias) |
-| `data/taxonomia_gbif.csv` | Taxonomía consultada en GBIF (caché) |
-| `data/maestra.csv` | **La tabla unificada**: todas las especies con todos sus datos y una columna `revisar` |
-| `publicado/` | **Lo que GeoGIS lee**, con el instructivo para Camilo (`LEEME_para_GeoGIS.md`) |
-| `salidas/` | Excel para trabajar a mano (no se sube a GitHub; se regenera) |
-| `reglas/` | Tus reglas curadas, copiadas sin cambios del repo de compensación |
-| `especies/` | El código que lo arma todo |
-| `simulador_geogis/` | Copia de práctica de GeoGIS para probar sin tocar el real, con la propuesta de aspecto forestal ([instrucciones](simulador_geogis/README.md)) |
-| `semilla/` | Material de arranque: exportación de las 225 especies de GeoGIS, cambios esperados, script original y documentación de la API |
+> No es el código de GeoGIS: se armó desde el formulario del admin y la documentación de la API.
+> Lo que no se sabe del real está marcado como "Supuesto" en el código (ver la lista al final).
 
-## Cómo se arma
+## Primera vez (una sola vez)
 
-En PowerShell, desde esta carpeta. La primera vez:
+En PowerShell, desde la carpeta del repo (`Documents\UNERGY\Desarrollo\geogis_species`):
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt -r simulador_geogis\requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r simulador_geogis\requirements.txt
+cd simulador_geogis
+..\.venv\Scripts\python.exe manage.py migrate
+..\.venv\Scripts\python.exe manage.py cargar_semilla
+..\.venv\Scripts\python.exe manage.py createsuperuser
 ```
 
-Cada vez que cambies una fuente, una veda, un sinónimo o `data/manual/manual.csv`:
+El último comando te pide un usuario y una contraseña **para el simulado** (inventa unos; no uses
+tu clave del GeoGIS real).
+
+## Cada vez que lo quieras usar
 
 ```powershell
-.\.venv\Scripts\python.exe -m especies todo
+cd Documents\UNERGY\Desarrollo\geogis_species\simulador_geogis
+..\.venv\Scripts\python.exe manage.py runserver
 ```
 
-Si agregaste especies nuevas a alguna fuente, antes corre `gbif` (necesita internet):
+Deja esa ventana abierta y entra en el navegador a **http://127.0.0.1:8000/admin/**,
+el equivalente de https://geogis.uner.gy/admin/.
+
+Igual que en el real, la dirección sin `/admin/` (http://127.0.0.1:8000/) es la API: sin
+credenciales responde un error 401 en JSON ("Autenticacion fallida"). La usan los scripts,
+no las personas.
+
+Para apagarlo: `Ctrl + C` en esa ventana.
+
+## Volver a dejarlo como el GeoGIS real
 
 ```powershell
-.\.venv\Scripts\python.exe -m especies gbif
+..\.venv\Scripts\python.exe manage.py cargar_semilla
 ```
 
-Otros comandos: `verificar` (compara con los 57 cambios esperados), `maestra`, `publicar --car CORANTIOQUIA CDMB`
-(Excel de vedas solo de esas CAR). Ayuda: `.\.venv\Scripts\python.exe -m especies -h`.
+Borra especies y familias del simulado y vuelve a cargar las 225. Tu usuario del admin se conserva.
 
-## Qué produce
+## Llenarlo con lo que publica el repo (como lo haría GeoGIS)
 
-- `data/maestra.csv`: unión de GeoGIS (225), MADS (1.130), zona de vida (97) y especies nombradas en vedas,
-  sin duplicados (usa sinónimos y el nombre aceptado de GBIF).
-- `publicado/especies_geogis.csv`, `vedas_geogis.csv`, `familias_geogis.csv`.
-- `salidas/cambios_geogis.xlsx`: "valor actual → valor nuevo" de las especies que ya están en GeoGIS
-  (amenaza, taxonomía, veda), más las especies nuevas y las familias que hay que crear.
-- `salidas/vedas_por_car.xlsx`: vedas nacionales y una hoja por CAR.
-
-## Reglas (ya decididas)
-
-- **MADS**: si la especie no está en el listado → `No aplica (NA)`.
-- **CITES**: la fila de la especie manda sobre la del género (aunque diga NC); los géneros mixtos (II/NC) no
-  se heredan.
-- **UICN**: si no aparece, no se cambia (el listado tiene huecos).
-- **"Genero sp"**: UICN y MADS NA, salvo géneros de alta amenaza; CITES hereda el género. No se corrigen solos.
-- **Automáticos** (el repo manda): división, clase, orden, género, familia, UICN, MADS, CITES, veda.
-  **Manuales** (los decides tú): nombre común, uso, distribución.
-- Una especie de GeoGIS nunca se renombra sola; su familia tampoco cambia si ya existe en GeoGIS.
-
-## Pruebas
+Después de `python -m especies todo` en la carpeta del repo:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest
+..\.venv\Scripts\python.exe manage.py sincronizar_publicado
+..\.venv\Scripts\python.exe manage.py sincronizar_publicado --aplicar --crear-familias
 ```
 
-## Credenciales
+El primero es un simulacro (dice qué haría). El segundo crea las especies nuevas y las vedas,
+y en las que ya existen reemplaza todos los campos con lo que dice el repo (el repo manda). No
+borra nada: lo que esté en el simulado y no en el repo queda en el registro como "no está en el
+repo". `--crear-familias` imita que alguien cree a mano en el admin
+las familias que faltan; sin él, esas especies se saltan. El detalle de cada corrida queda en
+`registros/`.
 
-Nunca se guardan en el repo. Se leen de variables de entorno o de un archivo `.env` (que está en `.gitignore`).
+## Probar el script contra el simulado
+
+Con el simulado encendido, en **otra** ventana de PowerShell, desde la carpeta del repo:
+
+```powershell
+$env:GEOGIS_BASE = "http://127.0.0.1:8000"
+$env:GEOGIS_JWT = "token-de-prueba-local"
+.\.venv\Scripts\python.exe semilla\sincronizar_geogis.py probar
+```
+
+`GEOGIS_BASE` es lo que hace que el script hable con el simulado y no con `geogis.uner.gy`.
+Esas variables solo duran mientras esa ventana esté abierta.
+
+`probar` y `cargar` ya funcionan. `revisar`, `corregir` y `preparar` todavía necesitan las reglas
+del repo de compensación; eso se resuelve en la Fase 0.
+
+## Familias que no están en la lista
+
+Igual que en el real, la Familia es una lista desplegable y la API **no** crea familias. Hay dos
+caminos en el admin: el menú **Family species → Add**, o el **+** que aparece al lado del
+desplegable de Familia en el formulario de la especie. El script `cargar` avisa
+"familia no existe en GeoGIS" y no crea esa especie.
+
+## Aspecto forestal (propuesta para GeoGIS)
+
+Las páginas de especies del simulado tienen el aspecto que se le propone a GeoGIS. Solo
+afectaría a especies, familias, vedas y corporaciones; el resto de GeoGIS quedaría igual.
+
+- **Ficha de la especie**: arriba, una etiqueta tipo herbario (familia en mayúsculas,
+  nombre científico en cursiva y nombre común) con la escala de la Lista Roja
+  (LC · NT · VU · EN · CR · EW · EX) marcada para UICN y MADS, más CITES y veda.
+  Debajo, el formulario agrupado en *Taxonomía*, *Estado de conservación* y *Uso y distribución*.
+- **Foto de referencia**: la ficha muestra la foto representativa de la especie en iNaturalist,
+  con su autor y licencia, y un enlace a su página. La pide el navegador al abrir la ficha (no se
+  guarda nada, no necesita clave ni registro). Si iNaturalist no tiene la especie con ese mismo
+  nombre, o es un "Género sp.", no sale foto.
+- **Lista de especies**: columna *Conservación* con códigos cortos (`UICN VU`, `MADS EN`,
+  `CITES II`, `Veda`) para ver de un vistazo qué está amenazado. Nombre científico y
+  género en cursiva, como se escriben en botánica.
+- **Familias**: cuántas especies tiene cada una y cuántas están amenazadas (VU, EN o CR).
+- Títulos en español y colores de bosque, sin degradados.
+
+Archivos (si cambias uno, cambia también la copia en la propuesta para GeoGIS):
+
+| Archivo | Qué hace |
+|---|---|
+| `forest/static/forest/especies_admin.css` | Colores, letra y diseño de las páginas |
+| `forest/species_sheet.py` | Arma la ficha, la escala de la Lista Roja y las insignias |
+| `forest/templates/admin/forest/specie/change_form.html` | La ficha de herbario sobre el formulario |
+
+## Pruebas automáticas
+
+```powershell
+..\.venv\Scripts\python.exe manage.py test forest
+```
+
+## Supuestos (confirmar con el GeoGIS real / Camilo)
+
+- El nombre científico es la llave de la especie y de la veda (la API no muestra `id`).
+- `veda` es una referencia a una "Prohibited specie" y se envía como su nombre científico.
+- Búsqueda: `scientific_name` exacto (sin importar mayúsculas), `common_name` parcial.
+- Nivel de veda solo `NAC` / `INT`; falta saber cómo se representan las vedas por CAR.
+- **"Vedas por CAR (propuesta)" no existe en el GeoGIS real**: es la propuesta para Camilo.
+  En Corporations, cada CAR muestra sus vedas, y en "Vedas por CAR" se filtran por CAR.
+- La categoría de una veda puede quedar vacía (cuando la especie no tiene categoría conocida).
+- Los campos de Corporations (nomenclatura, nombre, NIT) y su relación con las vedas.
+- "Forest engineers" no se replicó: no tiene que ver con especies.
+- No simula el bloqueo de Cloudflare.

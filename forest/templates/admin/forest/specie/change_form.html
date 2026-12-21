@@ -1,0 +1,80 @@
+{% extends "admin/change_form.html" %}
+{% comment %}
+  Ficha de una especie: encabezado tipo etiqueta de herbario, foto de referencia y escala de la
+  Lista Roja. Los datos los arma validation/forest/species_sheet.py (contexto "ficha"); al crear
+  una especie no hay ficha y el formulario se ve como siempre.
+
+  La foto la pide el navegador a la API pública de iNaturalist (sin clave) al abrir la ficha: no
+  se guarda en GeoGIS. Solo se muestra si iNaturalist tiene la especie con ese mismo nombre, y
+  siempre con su autor y licencia.
+{% endcomment %}
+
+{% block form_top %}
+{% if ficha %}
+<section class="ficha-herbario" aria-label="Ficha de la especie">
+  <figure class="ficha-foto" id="ficha-foto" data-especie="{{ ficha.scientific }}" hidden>
+    <a id="ficha-foto-enlace" href="#" target="_blank" rel="noopener">
+      <img id="ficha-foto-img" alt="" loading="lazy">
+    </a>
+    <figcaption id="ficha-foto-credito"></figcaption>
+  </figure>
+  <div class="ficha-identidad">
+    <p class="ficha-familia">{{ ficha.family|upper|default:"SIN FAMILIA" }}</p>
+    <h2 class="ficha-nombre"><em>{{ ficha.scientific }}</em></h2>
+    <p class="ficha-comun">{{ ficha.common|default:"Sin nombre común" }}</p>
+  </div>
+  <dl class="ficha-conservacion">
+    {% for escala in ficha.scales %}
+    <div class="ficha-dato">
+      <dt>{{ escala.source }}</dt>
+      <dd>
+        {% if escala.on_scale %}
+        <ol class="lista-roja">
+          {% for paso in escala.steps %}
+          <li class="lr-{{ paso.code|lower }}{% if paso.active %} activo{% endif %}" title="{{ paso.name }}">{{ paso.code }}</li>
+          {% endfor %}
+        </ol>
+        {% else %}
+        <span class="fuera-escala">{{ escala.label|default:"Sin dato" }}</span>
+        {% endif %}
+      </dd>
+    </div>
+    {% endfor %}
+    <div class="ficha-dato">
+      <dt>CITES</dt>
+      <dd>{{ ficha.cites|default:"Sin dato" }}</dd>
+    </div>
+    <div class="ficha-dato">
+      <dt>Veda</dt>
+      <dd>{% if ficha.veda %}<em>{{ ficha.veda }}</em>{% else %}Sin veda{% endif %}</dd>
+    </div>
+  </dl>
+</section>
+<script>
+{
+  const figura = document.getElementById("ficha-foto");
+  const nombre = figura.dataset.especie.trim();
+  // "Ficus sp." y similares no son especies: no se busca foto
+  if (nombre.split(/\s+/).length >= 2 && !/\bspp?\.?$/i.test(nombre)) {
+    const url = "https://api.inaturalist.org/v1/taxa?rank=species&per_page=5&q=" + encodeURIComponent(nombre);
+    fetch(url)
+      .then((r) => (r.ok ? r.json() : { results: [] }))
+      .then((datos) => {
+        const taxon = (datos.results || []).find(
+          (t) => (t.name || "").toLowerCase() === nombre.toLowerCase() && t.default_photo
+        );
+        if (!taxon) return;
+        const foto = taxon.default_photo;
+        document.getElementById("ficha-foto-img").src = foto.medium_url;
+        document.getElementById("ficha-foto-img").alt = nombre;
+        document.getElementById("ficha-foto-enlace").href = "https://www.inaturalist.org/taxa/" + taxon.id;
+        document.getElementById("ficha-foto-credito").textContent = (foto.attribution || "") + " · iNaturalist";
+        figura.hidden = false;
+      })
+      .catch(() => {});
+  }
+}
+</script>
+{% endif %}
+{{ block.super }}
+{% endblock %}
