@@ -7,6 +7,9 @@
   generos      Calcula qué géneros heredan amenaza o veda a sus "Genero sp" (todas
                sus especies de Colombia amenazadas, o todo el género en veda nacional)
                y escribe data/generos_colombia.csv. Necesita internet.
+  usos         Propone uso y distribución desde ColPlantA (y el Catálogo de Plantas de
+               Colombia para las endémicas) y escribe data/uso_distribucion.csv. Solo se
+               usan donde no hay nada. Necesita internet, unos 20 minutos.
   maestra      Arma data/maestra.csv uniendo GeoGIS, MADS, zona de vida y vedas.
   publicar     Genera publicado/ (lo que GeoGIS lee) y salidas/ (Excel de
                cambios para copiar a mano y vedas por CAR).
@@ -21,7 +24,7 @@ import logging
 import sys
 from pathlib import Path
 
-from especies import config, gbif, generos, maestra, publicar
+from especies import config, gbif, generos, maestra, publicar, uso_distribucion
 from especies.archivos import leer_csv
 from especies.cambios import cambios_amenaza
 from especies.fuentes import cargar_indices
@@ -55,6 +58,16 @@ def cmd_generos(_: argparse.Namespace) -> None:
     heredan = [f for f in filas if f["hereda"]]
     print(f"{len(filas)} géneros con especies en Colombia; {len(heredan)} heredan a su 'Genero sp' "
           f"-> {config.GENEROS_COLOMBIA_CSV.relative_to(config.RAIZ)}")
+
+
+def cmd_usos(_: argparse.Namespace) -> None:
+    nombres = [f["scientific"] for f in leer_csv(config.MAESTRA_CSV)]
+    catalogo = {n: generos.distribucion_global(n) for n in nombres}
+    filas = uso_distribucion.calcular(nombres, catalogo)
+    uso_distribucion.guardar(filas)
+    print(f"{len(filas)} especies: {sum(1 for f in filas if f['uso'])} con uso y "
+          f"{sum(1 for f in filas if f['distribution'])} con distribución "
+          f"-> {config.USO_DISTRIBUCION_CSV.relative_to(config.RAIZ)}")
 
 
 def _maestra() -> maestra.Resultado:
@@ -91,6 +104,7 @@ def main() -> None:
     s.add_parser("verificar").set_defaults(f=cmd_verificar)
     s.add_parser("gbif").set_defaults(f=cmd_gbif)
     s.add_parser("generos").set_defaults(f=cmd_generos)
+    s.add_parser("usos").set_defaults(f=cmd_usos)
     s.add_parser("maestra").set_defaults(f=cmd_maestra)
     for nombre in ("publicar", "todo"):
         sp = s.add_parser(nombre)

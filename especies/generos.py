@@ -129,3 +129,17 @@ def heredables() -> dict[str, dict[str, str]]:
     if not config.GENEROS_COLOMBIA_CSV.exists():
         return {}
     return {norm_especie(f["genero"]): f for f in leer_csv(config.GENEROS_COLOMBIA_CSV) if f.get("hereda") == SI}
+
+
+def distribucion_global(nombre: str) -> str:
+    """La "Distribución global" del Catálogo de Plantas y Líquenes de Colombia ("O Venezuela a
+    N Perú", "Colombia"), o vacío si no tiene la especie."""
+    datos = _get("/species/search?" + urllib.parse.urlencode(
+        {"datasetKey": CATALOGO_COLOMBIA, "q": nombre, "rank": "SPECIES", "limit": 20})) or {}
+    hallada = next((r for r in datos.get("results", [])
+                    if norm_especie(r.get("canonicalName") or "") == norm_especie(nombre)), None)
+    if not hallada:
+        return ""
+    descripciones = _get(f"/species/{hallada['key']}/descriptions") or {}
+    return next((d.get("description", "") for d in descripciones.get("results", [])
+                 if d.get("type") == "Distribución global"), "")

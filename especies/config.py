@@ -25,6 +25,7 @@ MANUAL_CSV = MANUAL / "manual.csv"
 FAMILIAS_EXCLUIDAS_CSV = MANUAL / "familias_excluidas.csv"
 MAESTRA_CSV = DATA / "maestra.csv"
 GENEROS_COLOMBIA_CSV = DATA / "generos_colombia.csv"
+USO_DISTRIBUCION_CSV = DATA / "uso_distribucion.csv"
 
 PUBLICADO = RAIZ / "publicado"
 ESPECIES_PUBLICADO_CSV = PUBLICADO / "especies_geogis.csv"

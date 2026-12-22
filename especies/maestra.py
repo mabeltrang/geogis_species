@@ -16,7 +16,8 @@ Reglas de unión:
   si GBIF no lo reconoce con certeza, se deja el nombre tal cual.
 - Campos automáticos (el repo manda): división, clase, orden, género, familia,
   UICN, MADS, CITES y veda. Manuales (los decide Miguel): nombre común, uso y
-  distribución; en especies que ya están en GeoGIS se respeta lo que hay.
+  distribución; en especies que ya están en GeoGIS se respeta lo que hay. Si no hay
+  uso o distribución en ningún lado, se propone desde ColPlantA (especies/uso_distribucion.py).
 """
 from collections import Counter
 from dataclasses import dataclass, field
@@ -31,6 +32,7 @@ from especies.etiquetas import codigo_de, etiqueta_amenaza, texto_cites
 from especies.fuentes import Indices, especies_mads
 from especies.gbif import Taxon
 from especies.generos import heredables
+from especies.uso_distribucion import propuestas
 from especies.geogis import alias_por_especie, leer_export, leer_sinonimos
 from especies.vedas import VedaNacional, Vedas, veda_nacional, vedas_regionales
 from reglas.nombres import norm_especie
@@ -323,6 +325,14 @@ def construir(ind: Indices, vedas: Vedas, gbif: dict[str, Taxon]) -> Resultado:
                                   else "; falta nombre común"))
         m = manual.get(clave, {})
         comun, uso, dist = m.get("common") or comun, m.get("uso") or uso, m.get("distribution") or dist
+        # Si nadie los puso (ni GeoGIS ni manual.csv), la propuesta de fuentes públicas
+        propuesta = propuestas().get(clave, {})
+        if not uso and propuesta.get("uso"):
+            uso = propuesta["uso"]
+            reg.revisar.append("uso propuesto desde ColPlantA, confirmar")
+        if not dist and propuesta.get("distribution"):
+            dist = propuesta["distribution"]
+            reg.revisar.append("distribución propuesta desde ColPlantA, confirmar")
         if tax["family"] and tax["family"] not in familias_geogis:
             reg.revisar.append(f"familia {tax['family']} no existe en GeoGIS: crearla primero")
         nac = _veda_nacional(reg, comun, tax["family"], vedas)

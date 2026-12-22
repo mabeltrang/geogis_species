@@ -77,6 +77,13 @@ Otros comandos: `verificar` (compara con los 57 cambios esperados), `maestra`, `
   NA; CITES hereda el género. La lista sale de `python -m especies generos` (consulta en GBIF el Catálogo de
   Plantas y Líquenes de Colombia, sin las exóticas) y queda en `data/generos_colombia.csv`, que puedes
   revisar y corregir a mano en la columna `hereda`.
+- **Uso y distribución** los deciden los forestales. Donde no hay nada (ni en GeoGIS ni en
+  `data/manual/manual.csv`) se proponen desde ColPlantA (Kew + Universidad Nacional): el uso según las
+  categorías de "Useful Plants and Fungi of Colombia" y la distribución según los países donde es nativa
+  (solo Colombia: Endémica; Colombia y hasta tres vecinos: Casi endémica; trópico americano: Restringida;
+  otros continentes o no nativa: Cosmopolita). Están en `data/uso_distribucion.csv`, con el enlace a la
+  fuente; la columna `revisar` de la maestra los marca para confirmar. Si ColPlantA no tiene usos
+  registrados, el uso queda vacío. Para recalcular: `python -m especies usos` (internet, ~20 min).
 - **Automáticos** (el repo manda): división, clase, orden, género, familia, UICN, MADS, CITES, veda.
   **Manuales** (los decides tú): nombre común, uso, distribución.
 - Una especie de GeoGIS nunca se renombra sola; su familia tampoco cambia si ya existe en GeoGIS.
