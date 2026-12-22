@@ -78,10 +78,22 @@ amenaza conocida.
 
 ### Reglas de la tarea diaria
 
-El repo manda: si un dato es distinto en GeoGIS y en el repo, gana el repo. Los cambios a
-mano ya no se hacen en el admin de GeoGIS, sino en el repo
-(`data/manual/manual.csv`, ver [data/manual/LEEME.md](../data/manual/LEEME.md)); si alguien
-edita una especie en el admin, la siguiente corrida la deja como dice el repo.
+**Gana el cambio más reciente.** Los forestales pueden corregir una especie directo en el
+admin de GeoGIS (por ejemplo, quitarle una veda o cambiar su UICN) y ese cambio se queda. La
+tarea compara cada dato con lo que decía el repo en la corrida anterior (tabla
+`forest_validation_repo_snapshot`):
+
+- Si cambió el repo y nadie lo tocó en GeoGIS, se lleva el dato del repo.
+- Si lo cambió alguien en GeoGIS, se respeta y el registro lo muestra como "editado en
+  GeoGIS", para que Miguel lo pase al repo cuando quiera.
+- Si cambiaron los dos, se deja lo de GeoGIS y el registro lo muestra como "conflicto".
+- Lo que se borró en GeoGIS (una especie, una veda nacional o una veda por CAR) no se vuelve
+  a crear mientras el repo no cambie esa fila ("borrada en GeoGIS").
+- La primera corrida, sin estado anterior, deja todo como dice el repo.
+
+**Historial.** Cada cambio queda en `forest_validation_specie_change`: quién lo hizo (o
+"repo" si vino de la tarea), qué dato, antes y después. La ficha de la especie lo muestra,
+con una bolita con las iniciales de la persona (Mateo Vargas → MV) junto al dato que cambió.
 
 1. **Vedas primero.** Por cada fila de `vedas_geogis.csv`: si la Prohibited specie no
    existe, crearla. Si existe, actualizar sus campos.
