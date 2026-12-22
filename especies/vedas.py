@@ -8,7 +8,9 @@ Coincidencia (igual que consultar_veda() de la app de compensación): un
 fragmento coincide si aparece en el texto "nombre científico + nombre común"
 normalizado. Diferencias, a propósito: aquí también se mira la familia (para
 que "cyatheaceae" u "orchidaceae" funcionen) y el fragmento debe empezar en
-una palabra (así "aniba" no coincide dentro de otra palabra).
+una palabra (así "aniba" no coincide dentro de otra palabra). La familia tiene
+que ser el fragmento entero: "rhizophora" (los mangles) no alcanza a toda la
+familia Rhizophoraceae, donde también está Cassipourea, que no es mangle.
 """
 import importlib.util
 import re
@@ -111,13 +113,15 @@ def cargar() -> Vedas:
                  regionales=leer_csv(config.VEDAS_REGIONALES_CSV))
 
 
-def _coincide(fragmento: str, texto: str) -> bool:
+def _coincide(fragmento: str, texto: tuple[str, str]) -> bool:
     frag = norm_especie(fragmento)
-    return bool(frag) and re.search(rf"(^|\s){re.escape(frag)}", texto) is not None
+    nombres, familia = texto
+    return bool(frag) and (frag == familia or re.search(rf"(^|\s){re.escape(frag)}", nombres) is not None)
 
 
-def _texto(scientific: str, common: str, family: str) -> str:
-    return " ".join(norm_especie(x) for x in (scientific, common, family) if x)
+def _texto(scientific: str, common: str, family: str) -> tuple[str, str]:
+    """("nombre científico + nombre común", familia), normalizados."""
+    return " ".join(norm_especie(x) for x in (scientific, common) if x), norm_especie(family or "")
 
 
 def veda_nacional(scientific: str, common: str, family: str, vedas: Vedas) -> VedaNacional | None:

@@ -1,5 +1,8 @@
 """Reglas de amenaza (sección 6) con índices armados a mano: no dependen de los CSV."""
-from especies.amenaza import NOTA_SIN_UICN, cites_de, evaluar
+import pytest
+
+from especies import generos
+from especies.amenaza import NOTA_HEREDA, NOTA_SIN_UICN, cites_de, evaluar
 from especies.cambios import cambios_amenaza
 from especies.fuentes import Indices
 from especies.vedas import Alcance, alcance
@@ -41,13 +44,41 @@ def test_alias_encuentra_la_amenaza() -> None:
     assert (a.uicn, a.mads, a.cites) == ("VU", "VU", "II")
 
 
-def test_solo_genero_de_alta_amenaza_toma_mads_del_genero() -> None:
-    a = evaluar("Quercus sp", _indices())
-    assert (a.uicn, a.mads, a.indeterminada) == ("NA", "VU", True)
+@pytest.fixture
+def generos_que_heredan(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Quercus y Ceroxylon: todas sus especies en Colombia amenazadas. Cedrela no (1 de 4)."""
+    filas = {"quercus": {"genero": "Quercus", "peor_mads": "VU", "hereda": "si"},
+             "ceroxylon": {"genero": "Ceroxylon", "peor_mads": "EN", "hereda": "si"},
+             "cyathea": {"genero": "Cyathea", "peor_mads": "", "hereda": "si"}}
+    monkeypatch.setattr("especies.amenaza.heredables", lambda: filas)
 
 
-def test_solo_genero_comun_queda_na() -> None:
+def test_solo_genero_con_todas_amenazadas_toma_la_mas_grave(generos_que_heredan: None) -> None:
+    a = evaluar("Ceroxylon sp", _indices())
+    assert (a.uicn, a.mads, a.indeterminada) == ("NA", "EN", True)
+    assert NOTA_HEREDA in a.notas
+    assert evaluar("Quercus spp.", _indices()).mads == "VU"
+
+
+def test_solo_genero_con_algunas_amenazadas_queda_na(generos_que_heredan: None) -> None:
+    # Cedrela odorata está amenazada, pero no todas las Cedrela de Colombia: hay que ir a especie
+    assert evaluar("Cedrela sp", _indices()).mads == "NA"
+
+
+def test_solo_genero_en_veda_sin_todas_amenazadas_queda_na_en_mads(generos_que_heredan: None) -> None:
+    assert evaluar("Cyathea sp", _indices()).mads == "NA"
+
+
+def test_solo_genero_comun_queda_na(generos_que_heredan: None) -> None:
     assert evaluar("Ficus sp", _indices()).mads == "NA"
+
+
+def test_csv_de_generos_publicado() -> None:
+    filas = generos.heredables()
+    assert filas, "falta data/generos_colombia.csv: corre  python -m especies generos"
+    assert filas["quercus"]["peor_mads"] == "VU"
+    assert "cedrela" not in filas and "magnolia" not in filas
+    assert all(f["peor_mads"] in {"", "VU", "EN", "CR"} for f in filas.values())
 
 
 def _especie(nombre: str, **campos: str) -> dict[str, str]:

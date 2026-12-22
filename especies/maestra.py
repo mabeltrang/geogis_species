@@ -4,6 +4,7 @@
 - el listado MADS (data/fuentes/especies_amenazadas_co.csv)
 - las especies por zona de vida (data/fuentes/especies_por_zona_vida.csv)
 - las especies nombradas en vedas nacionales y por CAR (data/vedas/)
+- un "Genero sp" por cada género que hereda amenaza o veda (data/generos_colombia.csv)
 
 y calcula para cada una taxonomía, amenaza (reglas de especies/amenaza.py) y
 veda. Lo que no se puede decidir solo queda anotado en la columna `revisar`.
@@ -29,6 +30,7 @@ from especies.cambios import (
 from especies.etiquetas import codigo_de, etiqueta_amenaza, texto_cites
 from especies.fuentes import Indices, especies_mads
 from especies.gbif import Taxon
+from especies.generos import heredables
 from especies.geogis import alias_por_especie, leer_export, leer_sinonimos
 from especies.vedas import VedaNacional, Vedas, veda_nacional, vedas_regionales
 from reglas.nombres import norm_especie
@@ -40,11 +42,12 @@ class Origen:
     ZONA_VIDA = "zona_vida"
     VEDA_NACIONAL = "veda_nacional"
     VEDA_CAR = "veda_car"
+    GENERO = "genero"
 
 
 ORIGENES_VEDA = {Origen.VEDA_NACIONAL, Origen.VEDA_CAR}
 # Prioridad para sugerir el nombre común de una especie nueva.
-PRIORIDAD_COMUN = [Origen.ZONA_VIDA, Origen.VEDA_NACIONAL, Origen.VEDA_CAR, Origen.MADS]
+PRIORIDAD_COMUN = [Origen.ZONA_VIDA, Origen.VEDA_NACIONAL, Origen.VEDA_CAR, Origen.MADS, Origen.GENERO]
 CAMPOS_TAXONOMIA = ["division", "clase", "order", "gender", "family"]
 CATEGORIAS_VEDA = {"CR", "EN", "VU", "NT", "LC"}
 SI = "si"
@@ -120,7 +123,17 @@ def nombres_de_fuentes(ind: Indices, vedas: Vedas) -> list[NombreFuente]:
                              f["Nombre común"], f["Familia"])
                 for f in leer_csv(config.ZONA_VIDA_CSV) if f["Nombre científico"]]
     nombres += _nombres_de_vedas(vedas, _generos_conocidos(ind, geogis))
+    nombres += _nombres_de_generos(vedas)
     return nombres
+
+
+def _nombres_de_generos(vedas: Vedas) -> list[NombreFuente]:
+    """Un "Genero sp" por género que hereda (todas sus especies amenazadas o todo en veda)."""
+    comun_veda = {norm_especie(v["fragmento"]): v["nombre_comun"] for v in vedas.nacionales if v["fragmento"]}
+    return [
+        NombreFuente(f"{fila['genero']} sp", Origen.GENERO, comun_veda.get(genero, ""), fila["familia"])
+        for genero, fila in sorted(heredables().items())
+    ]
 
 
 # ───────────────────────── unión ─────────────────────────
@@ -313,6 +326,10 @@ def construir(ind: Indices, vedas: Vedas, gbif: dict[str, Taxon]) -> Resultado:
         if tax["family"] and tax["family"] not in familias_geogis:
             reg.revisar.append(f"familia {tax['family']} no existe en GeoGIS: crearla primero")
         nac = _veda_nacional(reg, comun, tax["family"], vedas)
+        veda_de = heredables().get(tax["gender"].lower(), {}).get("veda_de", "")
+        if not nac and veda_de and Origen.GENERO in reg.origenes:
+            # Todas las especies del género en veda, pero la norma las nombra una a una
+            nac = veda_nacional(veda_de, "", tax["family"], vedas)
         t = reg.taxon
         filas.append({
             "scientific": reg.scientific, "common": comun, **tax, **amenaza,

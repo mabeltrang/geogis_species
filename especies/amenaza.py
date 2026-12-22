@@ -6,19 +6,24 @@ especies/etiquetas.py.
 - CITES: la fila de la especie manda sobre la del género, aunque diga NC. Si el
   género tiene listados mixtos (II/NC) no se hereda a las demás especies.
 - UICN: si la especie no aparece, no hay dato (no se pone NE por ausencia).
-- Nombres solo de género ("Genero sp"): UICN NA y MADS NA, salvo género de alta
-  amenaza (reglas/generos_alta_amenaza.py); CITES hereda el listado del género.
+- Nombres solo de género ("Genero sp"): UICN NA y MADS NA, salvo que TODAS las especies
+  nativas del género en Colombia estén amenazadas: entonces la más grave
+  (especies/generos.py, data/generos_colombia.csv). CITES hereda el listado del género o,
+  en esos géneros, el apéndice que comparten todas sus especies nativas.
+  La lista fija de la app de compensación (reglas/generos_alta_amenaza.py) ya no se usa
+  aquí: de sus cinco géneros solo Quercus cumple "todas".
 """
 from dataclasses import dataclass
 
 from especies.etiquetas import ETIQUETA_AMENAZA, Codigo
 from especies.fuentes import Indices
-from reglas.generos_alta_amenaza import es_genero_alta_amenaza
+from especies.generos import heredables
 from reglas.nombres import es_indeterminado, norm_especie
 
 NOTA_SIN_UICN = "UICN: no está en el listado"
 NOTA_CITES_MIXTO = "CITES: el género tiene listados mixtos (II/NC), no se heredó"
 NOTA_INDETERMINADO = "nombre indeterminado (solo género)"
+NOTA_HEREDA = "hereda la categoría MADS más grave del género: todas sus especies en Colombia están amenazadas"
 
 
 @dataclass(frozen=True)
@@ -58,10 +63,11 @@ def evaluar(nombre: str, ind: Indices, alias: list[str] | None = None) -> Amenaz
     n = norm_especie(nombre)
     genero = n.split()[0] if n else ""
     if es_indeterminado(n):
-        mads = Codigo.NA.value
-        if es_genero_alta_amenaza(genero) and ind.mads_genero.get(genero, Codigo.LC) != Codigo.LC:
-            mads = ind.mads_genero[genero]
-        return Amenaza(Codigo.NA.value, mads, ind.cites_genero.get(genero), True, (NOTA_INDETERMINADO,))
+        fila = heredables().get(genero, {})
+        peor = fila.get("peor_mads", "")
+        notas = (NOTA_INDETERMINADO, NOTA_HEREDA) if peor else (NOTA_INDETERMINADO,)
+        cites = ind.cites_genero.get(genero) or fila.get("cites_todas") or None
+        return Amenaza(Codigo.NA.value, peor or Codigo.NA.value, cites, True, notas)
 
     candidatos = [n] + [norm_especie(a) for a in alias or []]
     uicn = _primero([u if u in ETIQUETA_AMENAZA else None

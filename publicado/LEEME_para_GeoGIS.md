@@ -90,6 +90,9 @@ tarea compara cada dato con lo que decía el repo en la corrida anterior (tabla
 - Lo que se borró en GeoGIS (una especie, una veda nacional o una veda por CAR) no se vuelve
   a crear mientras el repo no cambie esa fila ("borrada en GeoGIS").
 - La primera corrida, sin estado anterior, deja todo como dice el repo.
+- Si el repo **quita** un dato que antes publicaba (una especie sale de una veda) y en GeoGIS
+  nadie lo tocó, se quita. Una veda nacional que el repo deja de publicar se borra, con su
+  entrada en el historial, salvo que la hayan editado en GeoGIS. Las especies no se borran.
 
 **Historial.** Cada cambio queda en `forest_validation_specie_change`: quién lo hizo (o
 "repo" si vino de la tarea), qué dato, antes y después. La ficha de la especie lo muestra,
@@ -101,11 +104,13 @@ con una bolita con las iniciales de la persona (Mateo Vargas → MV) junto al da
 3. **Especies.** Por cada fila de `especies_geogis.csv`:
    - **Si no existe en GeoGIS:** crearla con todos los campos.
    - **Si ya existe:** reemplazar **todos sus campos** con los del repo.
-   - Si un campo viene vacío en el CSV, **no borrar** lo que ya hay (vacío = sin dato).
-4. **No borrar filas.** Reemplazar significa sobrescribir los datos, no eliminar registros:
+   - Si un campo viene vacío en el CSV, **no borrar** lo que ya hay (vacío = sin dato), salvo
+     que el repo lo haya quitado (ver arriba).
+4. **No borrar especies.** Reemplazar significa sobrescribir los datos, no eliminar registros:
    otras partes de GeoGIS (inventarios, compensaciones) seguramente apuntan a las especies, y
    borrar una rompería esos registros. Si en GeoGIS hay una especie o veda que no está en el
-   repo, **reportarla** en el registro para que Miguel decida (agregarla al repo o retirarla
+   repo, **reportarla** en el registro (la veda nacional que el repo dejó de publicar es la
+   excepción de arriba) para que Miguel decida (agregarla al repo o retirarla
    a mano). Hoy no hay ninguna: las 225 están en el repo.
 5. Si la familia de una especie no existe, **no crear la especie**: dejarla en el registro.
 6. **Vedas por CAR** (cuando exista la Parte 2): ver [su sincronización](#5-sincronización-diaria).
@@ -413,3 +418,14 @@ Una segunda corrida no hace ningún cambio, porque la sincronización es idempot
 - El acceso por script: hoy Cloudflare bloquea las llamadas desde Python (error 1010).
   ¿Qué encabezado o herramienta está permitido?
 - **La API key que se compartió en capturas de pantalla debe rotarse.**
+
+## Nombres identificados solo a género ("Genero sp")
+
+`especies_geogis.csv` trae una fila "Genero sp" (por ejemplo `Quercus sp`, `Cyathea sp`) para
+cada género en el que **todas** sus especies nativas de Colombia están amenazadas (toma la
+categoría MADS más grave) o en veda nacional (lleva la veda). La lista y el porqué de cada uno
+están en `data/generos_colombia.csv`. El bot de la geodatabase busca esa fila para cualquier
+forma de escribir el género (`Quercus`, `Quercus sp`, `sp.`, `spp`, `spp.`). Para los géneros
+que tienen solo algunas especies amenazadas o en veda (Cedrela, Magnolia, Ficus...) no hay fila
+heredada: el resultado de la geodatabase avisa que esos individuos hay que identificarlos a
+especie.

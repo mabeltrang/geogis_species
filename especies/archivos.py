@@ -17,7 +17,8 @@ def escribir_csv(ruta: Path, columnas: list[str], filas: Iterable[Mapping[str, o
     ruta.parent.mkdir(parents=True, exist_ok=True)
     n = 0
     with open(ruta, "w", newline="", encoding=ENCODING) as f:
-        w = csv.DictWriter(f, fieldnames=columnas, extrasaction="ignore")
+        # Fin de línea "\n", como los CSV que ya están en GitHub: así un cambio no reescribe el archivo entero
+        w = csv.DictWriter(f, fieldnames=columnas, extrasaction="ignore", lineterminator="\n")
         w.writeheader()
         for fila in filas:
             w.writerow({c: "" if fila.get(c) is None else fila.get(c) for c in columnas})

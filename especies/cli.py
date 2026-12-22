@@ -4,6 +4,9 @@
                los compara con semilla/cambios_mads_cites_57.csv.
   gbif         Consulta en GBIF la taxonomía de todos los nombres (usa caché:
                data/taxonomia_gbif.csv). Necesita internet.
+  generos      Calcula qué géneros heredan amenaza o veda a sus "Genero sp" (todas
+               sus especies de Colombia amenazadas, o todo el género en veda nacional)
+               y escribe data/generos_colombia.csv. Necesita internet.
   maestra      Arma data/maestra.csv uniendo GeoGIS, MADS, zona de vida y vedas.
   publicar     Genera publicado/ (lo que GeoGIS lee) y salidas/ (Excel de
                cambios para copiar a mano y vedas por CAR).
@@ -18,7 +21,7 @@ import logging
 import sys
 from pathlib import Path
 
-from especies import config, gbif, maestra, publicar
+from especies import config, gbif, generos, maestra, publicar
 from especies.archivos import leer_csv
 from especies.cambios import cambios_amenaza
 from especies.fuentes import cargar_indices
@@ -44,6 +47,14 @@ def cmd_gbif(_: argparse.Namespace) -> None:
     consultados, fallidos = gbif.completar_cache(nombres)
     print(f"{consultados} nombres consultados en GBIF ({fallidos} sin respuesta) -> "
           f"{config.TAXONOMIA_GBIF_CSV.relative_to(config.RAIZ)}")
+
+
+def cmd_generos(_: argparse.Namespace) -> None:
+    filas = generos.calcular(cargar_indices(), cargar_vedas())
+    generos.guardar(filas)
+    heredan = [f for f in filas if f["hereda"]]
+    print(f"{len(filas)} géneros con especies en Colombia; {len(heredan)} heredan a su 'Genero sp' "
+          f"-> {config.GENEROS_COLOMBIA_CSV.relative_to(config.RAIZ)}")
 
 
 def _maestra() -> maestra.Resultado:
@@ -79,6 +90,7 @@ def main() -> None:
     s = p.add_subparsers(dest="cmd", required=True)
     s.add_parser("verificar").set_defaults(f=cmd_verificar)
     s.add_parser("gbif").set_defaults(f=cmd_gbif)
+    s.add_parser("generos").set_defaults(f=cmd_generos)
     s.add_parser("maestra").set_defaults(f=cmd_maestra)
     for nombre in ("publicar", "todo"):
         sp = s.add_parser(nombre)

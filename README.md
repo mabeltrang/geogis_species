@@ -45,6 +45,13 @@ Si agregaste especies nuevas a alguna fuente, antes corre `gbif` (necesita inter
 .\.venv\Scripts\python.exe -m especies gbif
 ```
 
+Una vez al año, o cuando cambie el listado MADS o las vedas, recalcula qué géneros heredan (necesita
+internet, tarda unos minutos):
+
+```powershell
+.\.venv\Scripts\python.exe -m especies generos
+```
+
 Otros comandos: `verificar` (compara con los 57 cambios esperados), `maestra`, `publicar --car CORANTIOQUIA CDMB`
 (Excel de vedas solo de esas CAR). Ayuda: `.\.venv\Scripts\python.exe -m especies -h`.
 
@@ -63,7 +70,13 @@ Otros comandos: `verificar` (compara con los 57 cambios esperados), `maestra`, `
 - **CITES**: la fila de la especie manda sobre la del género (aunque diga NC); los géneros mixtos (II/NC) no
   se heredan.
 - **UICN**: si no aparece, no se cambia (el listado tiene huecos).
-- **"Genero sp"**: UICN y MADS NA, salvo géneros de alta amenaza; CITES hereda el género. No se corrigen solos.
+- **"Genero sp"** (individuo identificado solo a género), como en la app de compensación pero medido en
+  Colombia: si **todas** las especies nativas del género en Colombia están amenazadas (MADS), el "Genero sp"
+  toma la categoría **más grave**; si todo el género está en veda nacional, lleva la veda. Si solo algunas lo
+  están, queda en NA y GeoGIS avisa al armar la geodatabase que hay que identificarlo a especie. UICN siempre
+  NA; CITES hereda el género. La lista sale de `python -m especies generos` (consulta en GBIF el Catálogo de
+  Plantas y Líquenes de Colombia, sin las exóticas) y queda en `data/generos_colombia.csv`, que puedes
+  revisar y corregir a mano en la columna `hereda`.
 - **Automáticos** (el repo manda): división, clase, orden, género, familia, UICN, MADS, CITES, veda.
   **Manuales** (los decides tú): nombre común, uso, distribución.
 - Una especie de GeoGIS nunca se renombra sola; su familia tampoco cambia si ya existe en GeoGIS.
